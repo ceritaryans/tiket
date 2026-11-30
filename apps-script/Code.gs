@@ -233,7 +233,7 @@ function maskWa_(wa) {
 }
 
 function rapikanNama_(s) {
-  var n = String(s || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  var n = String(s || '').replace(/\s+/g, ' ').trim().replace(/^[=+\-@\s]+/, '').slice(0, 80); // buang awalan formula
   return n.toLowerCase().replace(/(^|\s)(\S)/g, function (m, a, b) { return a + b.toUpperCase(); });
 }
 
@@ -424,6 +424,7 @@ function simpanPeserta_(nama, wa, caraPaksa, tambahan) {
     baris[c] = aman_(tambahan[k]);
   });
   sh.appendRow(baris);
+  sh.getRange(sh.getLastRow(), 7).setNumberFormat('yyyy-mm-dd hh:mm:ss');
   return { ok: true, baru: true, token: token, nama: nama, nama_event: p.NAMA_EVENT, mode: mode };
 }
 
@@ -543,6 +544,7 @@ function catatScan_(token, sesiDipilih, scanId, perangkat, now, manual) {
   var cocok = sesiDipilih === sesiJadwal ? 'Y' : 'T';
   shS.appendRow([now, scanId, aman_(token), peserta ? peserta.id : '', aman_(peserta ? peserta.nama : ''),
     sesiDipilih, sesiJadwal, cocok, status, aman_(perangkat), mode]);
+  shS.getRange(shS.getLastRow(), 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
 
   return {
     ok: true, status: status, token: token, nama: peserta ? peserta.nama : '',

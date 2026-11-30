@@ -11,7 +11,7 @@ h1 { font-size: 24px; margin: 16px 0 4px; }
 .sub { color: var(--redup); margin: 0 0 16px; }
 .kartu { background: var(--kartu); border: 1px solid var(--garis); border-radius: 14px; padding: 16px; margin: 12px 0; }
 label { display: block; font-weight: 600; margin: 12px 0 6px; }
-input[type=text], input[type=tel], input[type=password], select {
+input[type=text], input[type=tel], input[type=password], input[type=email], select {
   width: 100%; font-size: 18px; padding: 12px; border-radius: 10px; border: 1px solid var(--garis); background: #0b0d11; color: var(--teks);
 }
 .cek { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin-top: 16px; }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f1115">
 <title>Daftar Penonton</title>
-<link rel="stylesheet" href="css/tiket.css?v=4">
+<link rel="stylesheet" href="css/tiket.css?v=5">
 </head>
 <body>
 <div id="bannerUji" class="banner-uji sembunyi">MODE UJI — data percobaan, boleh dicoba sepuasnya</div>
@@ -23,7 +23,7 @@
   <input id="nama" type="text" maxlength="80" autocomplete="name" required>
   <label for="wa">Nomor WhatsApp</label>
   <input id="wa" type="tel" inputmode="tel" placeholder="0812xxxxxxx" autocomplete="tel" required>
-  <div id="kolomTambahan"></div><!-- diisi dari tab FORM di Sheet (aktif = Y) -->
+  <div id="kolomTambahan"><p class="kecil">Memuat isian…</p></div><!-- diisi dari tab FORM di Sheet (aktif = Y) -->
   <label class="cek"><input id="setuju" type="checkbox"> <span id="teksSetuju">Data dipakai KFK untuk pendataan penonton.</span></label>
   <button id="kirim" type="submit">Dapatkan tiket</button>
   <div id="galat" class="galat"></div>
@@ -40,9 +40,9 @@
   </div>
 </section>
 
-<script src="vendor/qrcode.js?v=4"></script>
-<script src="js/config.js?v=4"></script>
-<script src="js/api.js?v=4"></script>
+<script src="vendor/qrcode.js?v=5"></script>
+<script src="js/config.js?v=5"></script>
+<script src="js/api.js?v=5"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
