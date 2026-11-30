@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uji Kamera</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #111; color: #eee; }
+  button { font-size: 18px; padding: 12px 16px; border-radius: 10px; border: 0; margin: 4px 0; width: 100%; }
+  video { width: 100%; max-height: 50vh; background: #000; border-radius: 10px; margin-top: 8px; object-fit: cover; }
+  #hasil { font-size: 22px; margin-top: 12px; padding: 12px; border-radius: 10px; background: #222; word-break: break-all; }
+  #qr { background: #fff; padding: 16px; border-radius: 10px; text-align: center; margin-top: 8px; display: none; }
+  #qr img { width: 80%; max-width: 320px; image-rendering: pixelated; }
+  small { color: #999; }
+</style>
+</head>
+<body>
+<h2>Uji kamera (spike)</h2>
+<small id="info"></small>
+<button id="mulai">▶ Mulai kamera</button>
+<button id="stop">■ Stop</button>
+<button id="tampil">Tampilkan QR uji (untuk HP satunya)</button>
+<div id="qr"></div>
+<video id="v"></video>
+<div id="hasil">Belum ada hasil</div>
+
+<script src="vendor/jsQR.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="js/kamera.js"></script>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var n = 0;
+  $('info').textContent = 'BarcodeDetector: ' + ('BarcodeDetector' in window ? 'ada' : 'tidak ada (pakai jsQR)') + ' · ' + navigator.userAgent;
+  $('mulai').onclick = function () {
+    $('hasil').textContent = 'Membuka kamera…';
+    Kamera.mulai($('v'), function (data, mesin) {
+      n++;
+      $('hasil').textContent = '✅ #' + n + ' [' + mesin + '] ' + data;
+      if (navigator.vibrate) navigator.vibrate(80);
+    }).then(function (m) { $('hasil').textContent = 'Kamera aktif (' + m + '). Arahkan ke QR.'; })
+      .catch(function (e) { $('hasil').textContent = '❌ ' + e.name + ': ' + e.message; });
+  };
+  $('stop').onclick = function () { Kamera.berhenti(); $('hasil').textContent = 'Kamera berhenti'; };
+  $('tampil').onclick = function () {
+    var qr = qrcode(0, 'M');
+    qr.addData('KFK-UJI' + Math.floor(Math.random() * 900 + 100));
+    qr.make();
+    $('qr').innerHTML = qr.createImgTag(8, 16) + '<div style="color:#000">' + 'QR uji' + '</div>';
+    $('qr').style.display = 'block';
+  };
+</script>
+</body>
+</html>
