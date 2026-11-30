@@ -115,6 +115,8 @@ function setup() {
   form.getRange('F2:F100').setDataValidation(dv.requireValueInList(['Y', 'T'], true).build());
   form.autoResizeColumns(1, 7);
 
+  perbaikiMojibake_();
+
   // Hapus tab bawaan kosong (Sheet1 / Lembar1)
   var milikKita = Object.keys(TAB).map(function (k) { return TAB[k]; });
   ss.getSheets().forEach(function (sh) {
@@ -131,6 +133,32 @@ function setup() {
   var p = bacaPengaturan_();
   tampilkan_('Setup selesai ✅\n\nTab: ' + URUTAN_TAB.join(', ') + '.\nMODE: ' + p.MODE +
     '\nPIN petugas: ' + p.PIN_PETUGAS + '\n\nKalau Web App sudah pernah di-deploy: Manage deployments → Edit → New version.');
+}
+
+/** Perbaiki teks yang rusak karena kode pernah ditempel dengan encoding salah (UTF-8 terbaca MacRoman),
+ *  mis. "¬∑" → "·". Hanya menyentuh tab yang diisi setup (SESI, FORM, PENGATURAN). Aman dijalankan berulang. */
+function perbaikiMojibake_() {
+  var ganti = [
+    ['¬∑', '·'],              // ·
+    ['‚Äì', '–'],        // –
+    ['‚Äî', '—'],        // —
+    ['‚Üí', '→'],        // →
+    ['‚Ä¢', '•']         // •
+  ];
+  [TAB.SESI, TAB.FORM, TAB.PENGATURAN].forEach(function (n) {
+    var sh = sheet_(n);
+    if (!sh || sh.getLastRow() < 1) return;
+    var rng = sh.getDataRange(), v = rng.getValues(), ubah = false;
+    for (var i = 0; i < v.length; i++) for (var j = 0; j < v[i].length; j++) {
+      if (typeof v[i][j] !== 'string') continue;
+      var s = v[i][j];
+      ganti.forEach(function (g) { s = s.split(g[0]).join(g[1]); });
+      if (s !== v[i][j]) { v[i][j] = s; ubah = true; }
+    }
+    if (ubah) rng.setValues(v);
+    var catatan = sh.getRange('A1').getNote();
+    if (catatan) { var c = catatan; ganti.forEach(function (g) { c = c.split(g[0]).join(g[1]); }); if (c !== catatan) sh.getRange('A1').setNote(c); }
+  });
 }
 
 function siapkanTab_(ss, nama, kolom) {
