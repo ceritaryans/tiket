@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f1115">
 <meta name="robots" content="noindex">
 <title>Scanner Petugas</title>
-<link rel="stylesheet" href="css/tiket.css?v=3">
+<link rel="stylesheet" href="css/tiket.css?v=4">
 <style>
   #sesiAktif { margin: 0 -16px; padding: 14px 16px; text-align: center; color: #fff; }
   #sesiAktif .kode { font-size: 14px; opacity: .85; letter-spacing: 1px; }
@@ -39,6 +39,8 @@
   <form id="formPin" class="kartu">
     <label for="pin">PIN petugas</label>
     <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+    <label for="namaPerangkat">Nama petugas / pintu</label>
+    <input id="namaPerangkat" type="text" maxlength="40" placeholder="mis. Pintu A - Septi" autocomplete="off">
     <button type="submit" id="masukPin">Masuk</button>
     <div id="galatPin" class="galat"></div>
   </form>
@@ -66,19 +68,37 @@
     <button type="submit" class="sekunder">Cek token</button>
   </form>
 
+  <form id="formCari" class="kartu">
+    <label for="qCari" style="margin-top:0">Cari manual (QR hilang / HP mati)</label>
+    <input id="qCari" type="text" autocomplete="off" placeholder="Nama (min 3 huruf) atau 4 angka akhir WA">
+    <button type="submit" class="sekunder">Cari</button>
+    <ul class="riwayat" id="hasilCari"></ul>
+  </form>
+
+  <details class="kartu" id="kotakDaftar">
+    <summary style="font-weight:600;cursor:pointer">Daftarkan di sini (peserta tanpa HP / belum daftar)</summary>
+    <form id="formDaftarPetugas">
+      <label for="dpNama">Nama</label>
+      <input id="dpNama" type="text" maxlength="80" autocomplete="off">
+      <label for="dpWa">Nomor WA (opsional)</label>
+      <input id="dpWa" type="tel" inputmode="tel" autocomplete="off" placeholder="0812xxxxxxx">
+      <button type="submit" class="sekunder">Daftar + langsung check-in</button>
+    </form>
+  </details>
+
   <div class="kartu">
     <label style="margin-top:0">Scan terakhir (perangkat ini)</label>
     <ul class="riwayat" id="riwayat"><li class="kecil">Belum ada</li></ul>
   </div>
-  <p class="kecil tengah"><span id="perangkat"></span> · <a href="#" id="keluar" style="color:var(--redup)">Keluar / ganti PIN</a></p>
+  <p class="kecil tengah"><span id="perangkat"></span> · <a href="#" id="gantiNama" style="color:var(--redup)">ganti nama</a> · <a href="#" id="keluar" style="color:var(--redup)">Keluar / ganti PIN</a></p>
 </section>
 
 <div id="overlay" class="sembunyi"></div>
 
-<script src="vendor/jsQR.js?v=3"></script>
-<script src="js/config.js?v=3"></script>
-<script src="js/api.js?v=3"></script>
-<script src="js/kamera.js?v=3"></script>
+<script src="vendor/jsQR.js?v=4"></script>
+<script src="js/config.js?v=4"></script>
+<script src="js/api.js?v=4"></script>
+<script src="js/kamera.js?v=4"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -86,7 +106,18 @@
   var info = null, pin = simpan.get('tiket_pin') || '', sesiKini = '', sibuk = false, terakhir = {}, audio = null, riwayat = [];
   var perangkat = simpan.get('tiket_perangkat');
   if (!perangkat) { perangkat = 'HP-' + Math.random().toString(36).slice(2, 6).toUpperCase(); simpan.set('tiket_perangkat', perangkat); }
-  $('perangkat').textContent = 'Perangkat ' + perangkat;
+  function setPerangkat(n) {
+    n = String(n || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (n) { perangkat = n; simpan.set('tiket_perangkat', n); }
+    $('perangkat').textContent = 'Perangkat: ' + perangkat;
+  }
+  setPerangkat(perangkat);
+  if (!/^HP-[A-Z0-9]{4}$/.test(perangkat)) $('namaPerangkat').value = perangkat;
+  $('gantiNama').onclick = function (ev) {
+    ev.preventDefault();
+    var n = prompt('Nama petugas / pintu (mis. Pintu A - Septi):', perangkat);
+    if (n !== null) setPerangkat(n);
+  };
   if (inAppBrowser()) $('peringatanApp').classList.remove('sembunyi');
 
   /* ---------- Info & PIN ---------- */
@@ -109,7 +140,11 @@
       $('galatPin').textContent = e.message;
     }).then(function () { $('masukPin').disabled = false; });
   }
-  $('formPin').addEventListener('submit', function (ev) { ev.preventDefault(); siapkanAudio(); cobaMasuk($('pin').value.trim(), false); });
+  $('formPin').addEventListener('submit', function (ev) {
+    ev.preventDefault(); siapkanAudio();
+    setPerangkat($('namaPerangkat').value);
+    cobaMasuk($('pin').value.trim(), false);
+  });
   if (pin) cobaMasuk(pin, true);
 
   $('keluar').onclick = function (ev) {
@@ -195,32 +230,81 @@
   });
 
   /* ---------- Proses scan ---------- */
-  function prosesToken(raw, manual) {
-    if (sibuk || !$('overlay').classList.contains('sembunyi')) return;
+  // jalur: 'kamera' | 'ketik' (token diketik) | 'cari' (cari nama → 🔵) | 'daftar' (daftar oleh petugas → 🔵)
+  function prosesToken(raw, jalur) {
+    jalur = jalur === true ? 'ketik' : (jalur || 'kamera');
     var m = String(raw).toUpperCase().match(/KFK-[A-Z0-9]{6}/);
     var token = m ? m[0] : String(raw).slice(0, 40);
     var now = Date.now();
-    if (terakhir[token] && now - terakhir[token] < 3000) return; // debounce 3 detik
-    terakhir[token] = now;
+    if (jalur === 'kamera' && terakhir[token] && now - terakhir[token] < 3000) return; // debounce 3 detik
+    kirim({ aksi: 'scan', token: token, manual: jalur === 'cari' }, token, jalur);
+  }
+
+  function kirim(data, label, jalur) {
+    if (sibuk || !$('overlay').classList.contains('sembunyi')) return;
+    var now = Date.now();
+    if (data.token) terakhir[data.token] = now;
     sibuk = true;
-    tampilOverlay('#374151', '⏳', 'Mengecek…', token, '');
-    var scanId = perangkat + '-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 6);
-    api({ aksi: 'scan', pin: pin, token: token, sesi: sesiKini, scan_id: scanId, perangkat: perangkat })
+    tampilOverlay('#374151', '⏳', 'Mengecek…', label, '');
+    data.pin = pin; data.sesi = sesiKini; data.perangkat = perangkat;
+    data.scan_id = perangkat.replace(/\W+/g, '').slice(0, 12) + '-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+    return api(data)
       .then(function (r) {
         if (!r.ok) {
           if (r.kode === 'PIN_SALAH' || r.kode === 'PIN_TERKUNCI') { simpan.del('tiket_pin'); }
           throw new Error(r.pesan || 'Gagal');
         }
-        hasilScan(r, manual);
+        hasilScan(r, jalur);
+        return r;
       })
-      .catch(function (e) { bunyi('merah'); tampilOverlay('#7f1d1d', '⚠️', 'GAGAL KIRIM', token, e.message + ' — coba lagi.', 3500); })
-      .then(function () { sibuk = false; terakhir[token] = Date.now(); });
+      .catch(function (e) { bunyi('merah'); tampilOverlay('#7f1d1d', '⚠️', 'GAGAL KIRIM', label, e.message + ' — coba lagi.', 3500); })
+      .then(function (r) { sibuk = false; if (data.token) terakhir[data.token] = Date.now(); return r; });
   }
 
-  function hasilScan(r, manual) {
+  /* ---------- Cari manual ---------- */
+  $('formCari').addEventListener('submit', function (ev) {
+    ev.preventDefault(); siapkanAudio();
+    var q = $('qCari').value.trim(), ul = $('hasilCari');
+    ul.innerHTML = '<li class="kecil">Mencari…</li>';
+    api({ aksi: 'cari', pin: pin, q: q, sesi: sesiKini }).then(function (r) {
+      if (!r.ok) throw new Error(r.pesan || 'Gagal mencari');
+      ul.innerHTML = '';
+      if (!r.hasil.length) { ul.innerHTML = '<li class="kecil">Tidak ketemu. Pakai "Daftarkan di sini" di bawah.</li>'; return; }
+      r.hasil.forEach(function (h) {
+        var li = document.createElement('li');
+        var t = document.createElement('span');
+        t.textContent = h.nama + ' · ' + h.wa_masked + (h.sudah ? ' · ✓ sudah masuk sesi ini' : '');
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'sekunder'; b.textContent = 'Check-in';
+        b.style.cssText = 'width:auto;margin:0;padding:8px 12px;font-size:15px';
+        b.onclick = function () {
+          if (!confirm('Check-in ' + h.nama + ' (' + h.wa_masked + ') ke sesi ' + sesiKini + '?')) return;
+          prosesToken(h.token, 'cari');
+          ul.innerHTML = ''; $('qCari').value = '';
+        };
+        li.appendChild(t); li.appendChild(b); ul.appendChild(li);
+      });
+    }).catch(function (e) { ul.innerHTML = ''; var li = document.createElement('li'); li.className = 'kecil'; li.textContent = e.message; ul.appendChild(li); });
+  });
+
+  /* ---------- Daftar oleh petugas ---------- */
+  $('formDaftarPetugas').addEventListener('submit', function (ev) {
+    ev.preventDefault(); siapkanAudio();
+    var nama = $('dpNama').value.trim(), wa = $('dpWa').value.trim();
+    if (!nama) { alert('Nama wajib diisi.'); return; }
+    if (!confirm('Daftarkan "' + nama + '" dan langsung check-in ke sesi ' + sesiKini + '?')) return;
+    var p = kirim({ aksi: 'daftarpetugas', nama: nama, wa: wa }, nama, 'daftar');
+    if (p) p.then(function (r) { if (r && r.ok) { $('dpNama').value = ''; $('dpWa').value = ''; $('kotakDaftar').open = false; } });
+  });
+
+  function hasilScan(r, jalur) {
+    var manual = jalur === 'ketik';
     var s = cariSesi(r.sesi), sesiTeks = 'Sesi ' + r.sesi + (s ? ' · ' + s.nama : '');
     if (r.status === 'MASUK') {
       bunyi('hijau'); tampilOverlay('#15803d', '🟢', 'MASUK', r.nama, sesiTeks + (manual ? ' · input manual' : ''), 2200);
+    } else if (r.status === 'MANUAL') {
+      bunyi('hijau'); tampilOverlay('#1d4ed8', '🔵', 'MANUAL', r.nama,
+        sesiTeks + ' · ' + (jalur === 'daftar' ? 'didaftarkan petugas · token ' + r.token : 'check-in lewat cari nama'), 3500);
     } else if (r.status === 'SUDAH MASUK') {
       bunyi('kuning'); tampilOverlay('#a16207', '🟡', 'SUDAH MASUK', r.nama, sesiTeks + (r.pertama_masuk ? ' · pertama ' + r.pertama_masuk : '') + ' · boleh masuk, tidak dihitung dobel', 3000);
     } else {
@@ -231,7 +315,7 @@
     var ul = $('riwayat'); ul.innerHTML = '';
     riwayat.forEach(function (x) {
       var li = document.createElement('li');
-      var ik = x.status === 'MASUK' ? '🟢' : x.status === 'SUDAH MASUK' ? '🟡' : '🔴';
+      var ik = x.status === 'MASUK' ? '🟢' : x.status === 'MANUAL' ? '🔵' : x.status === 'SUDAH MASUK' ? '🟡' : '🔴';
       li.textContent = ik + ' ' + x.nama;
       var k = document.createElement('span'); k.className = 'kecil'; k.textContent = x.sesi + ' · ' + x.jam;
       li.appendChild(k); ul.appendChild(li);

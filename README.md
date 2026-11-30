@@ -6,11 +6,15 @@ Halaman statis (GitHub Pages) + backend Google Apps Script + Google Sheet. Grati
 |---|---|
 | Daftar penonton | https://ceritaryans.github.io/tiket/ |
 | Scanner petugas | https://ceritaryans.github.io/tiket/scan.html |
+| Kartu petugas (cetak) | https://ceritaryans.github.io/tiket/kartu.html |
+| Poster QR daftar (PNG/SVG/cetak) | https://ceritaryans.github.io/tiket/poster.html |
 | Uji kamera | https://ceritaryans.github.io/tiket/uji-kamera.html (`?mesin=jsqr` = paksa jalur iPhone) |
 
 ## Isi repo
 - `index.html` — daftar: nama + WA + persetujuan → QR + token + simpan gambar.
-- `scan.html` — scanner: PIN, pilih sesi (saran otomatis dari jam), status 🟢/🟡/🔴, debounce 3 dtk, input token manual.
+- `index.html` juga menyimpan tiket di HP peserta (localStorage) dan menampilkan kolom tambahan dari tab FORM.
+- `scan.html` — scanner: PIN + nama petugas, pilih sesi (saran otomatis dari jam), status 🟢/🟡/🔵/🔴, debounce 3 dtk, input token manual, cari manual (nama / 4 angka akhir WA), daftar oleh petugas.
+- `kartu.html`, `poster.html` — kartu petugas 1 halaman dan poster QR daftar (statis, tanpa layanan luar).
 - `apps-script/Code.gs` — backend (tempel ke Apps Script yang terikat ke Sheet).
 - `js/config.js` — URL Web App `/exec` (publik; bukan rahasia).
 - `vendor/` — jsQR (Apache-2.0) dan qrcode-generator (MIT), di-vendor, tanpa CDN.
@@ -29,5 +33,12 @@ Menu di Sheet: **Ticketing → Setup / Isi data contoh / Reset sandbox**.
 - *Isi data contoh*: 10 peserta dummy + 10 scan (mode UJI).
 - *Reset sandbox*: memindah semua baris UJI dari PESERTA & SCAN ke ARSIP_UJI (tidak menghapus).
 
-## Belum di demo cut
-Cari manual, daftar-oleh-petugas, antrean kirim offline, LOG_ERROR, perpindahan ke LIVE, LAPORAN, poster QR, kartu petugas, peringatan tidak cocok jadwal.
+## Tab Sheet
+RINGKASAN (insight, rumus live) · KEHADIRAN (peserta × sesi) · PER_SESI (daftar hadir per sesi, dropdown) · PESERTA · SCAN · SESI · FORM (kolom tambahan form daftar, aktif = Y) · PENGATURAN · ARSIP_UJI.
+Menu **Ticketing**: Setup · Isi data contoh · Reset sandbox · Perbarui laporan · Lihat PIN · Mulai LIVE · Darurat: kembali ke UJI.
+
+## Cache
+Setiap mengubah file di `js/`, `css/`, `vendor/`: naikkan `?v=N` di semua tag `<script>`/`<link>` HTML.
+
+## Belum dibuat
+Antrean kirim offline, LOG_ERROR, banner peringatan tidak cocok jadwal, tombol catat kendala, kuota.

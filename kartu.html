@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kartu Petugas</title>
+<style>
+  :root { --teks: #111; --redup: #555; --garis: #ccc; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--teks); background: #fff; margin: 0 auto; padding: 16px; max-width: 800px; font-size: 14px; line-height: 1.4; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 15px; margin: 14px 0 6px; border-bottom: 2px solid #111; padding-bottom: 2px; }
+  .atas { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .qr { text-align: center; font-size: 11px; color: var(--redup); }
+  .qr svg { width: 130px; height: 130px; display: block; }
+  .isian { display: grid; grid-template-columns: max-content 1fr; gap: 8px 10px; margin-top: 8px; }
+  .isian span:nth-child(even) { border-bottom: 1px solid #111; min-height: 18px; }
+  ol, ul { margin: 0; padding-left: 20px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; }
+  td { border: 1px solid var(--garis); padding: 5px 7px; vertical-align: top; }
+  td:first-child { width: 34%; font-weight: 600; }
+  .s { display: inline-block; padding: 1px 6px; border-radius: 4px; color: #fff; font-weight: 700; font-size: 12px; }
+  .peringatan { border: 2px dashed #b91c1c; padding: 6px 8px; margin-top: 8px; font-size: 13px; }
+  .tombol { margin: 12px 0; padding: 10px 14px; font-size: 16px; border: 0; border-radius: 8px; background: #111; color: #fff; cursor: pointer; }
+  @media print { .tanpa-cetak { display: none; } body { padding: 0; font-size: 12.5px; } @page { size: A4; margin: 12mm; } }
+</style>
+</head>
+<body>
+<button class="tombol tanpa-cetak" onclick="window.print()">🖨️ Cetak / simpan PDF</button>
+
+<div class="atas">
+  <div>
+    <h1>Kartu Petugas Scan</h1>
+    <div id="namaEvent" style="color:var(--redup)">Ticketing QR · Komunitas Film Kupang</div>
+    <div class="isian">
+      <span>Nama petugas / pintu</span><span></span>
+      <span>PIN (tulis tangan)</span><span></span>
+      <span>Koordinator (WA)</span><span></span>
+      <span>Kontak teknis (WA)</span><span></span>
+    </div>
+  </div>
+  <div class="qr"><div id="qrScanner"></div>Scan untuk membuka scanner<br><b id="urlScanner"></b></div>
+</div>
+<div class="peringatan">🔒 PIN jangan difoto, jangan dikirim ke grup, jangan ditulis di poster. Kartu ini jangan ditinggal di meja.</div>
+
+<h2>Cara pakai</h2>
+<ol>
+  <li>Buka link scanner di <b>Chrome</b> (Android) atau <b>Safari</b> (iPhone). <b>Jangan</b> dari dalam WhatsApp/Instagram.</li>
+  <li>Isi <b>PIN</b> + <b>nama petugas / pintu</b> → <b>Masuk</b>. (Berikutnya langsung masuk.)</li>
+  <li>Cek <b>sesi aktif</b> (bagian atas berwarna). Ganti sesi <b>hanya</b> kalau koordinator mengumumkan → konfirmasi "Pindah ke…?".</li>
+  <li>Tekan <b>▶ Mulai kamera</b> → izinkan kamera → arahkan ke QR peserta.</li>
+  <li>Lihat warna layar (tabel di bawah). Layar hilang sendiri, atau ketuk untuk menutup.</li>
+  <li>Sepi? Tekan <b>⏸ Jeda kamera</b> untuk hemat baterai.</li>
+</ol>
+
+<h2>Arti layar</h2>
+<table>
+  <tr><td><span class="s" style="background:#15803d">🟢 MASUK</span></td><td>Tiket sah, pertama kali di sesi ini → persilakan masuk.</td></tr>
+  <tr><td><span class="s" style="background:#a16207">🟡 SUDAH MASUK</span></td><td>Sudah di-scan di sesi ini (keluar-masuk) → boleh masuk, tidak dihitung dobel.</td></tr>
+  <tr><td><span class="s" style="background:#1d4ed8">🔵 MANUAL</span></td><td>Check-in lewat <b>Cari manual</b> atau <b>Daftarkan di sini</b> → persilakan masuk.</td></tr>
+  <tr><td><span class="s" style="background:#b91c1c">🔴 TIDAK DIKENAL</span></td><td>Token tidak terdaftar → arahkan ke jalur daftar (poster QR) atau pakai <b>Daftarkan di sini</b>.</td></tr>
+  <tr><td><span class="s" style="background:#7f1d1d">⚠️ GAGAL KIRIM</span></td><td>Internet putus / server lambat → tunggu sebentar, coba lagi.</td></tr>
+</table>
+
+<h2>5 masalah umum</h2>
+<table>
+  <tr><td>Kamera tidak mau nyala</td><td>Buka di Chrome/Safari (bukan WA). Chrome: ikon gembok di address bar → Izin → Kamera → Izinkan. Sementara itu: ketik 6 karakter setelah <b>KFK-</b> di <b>Input token manual</b>.</td></tr>
+  <tr><td>Peserta: QR hilang / HP mati</td><td><b>Cari manual</b>: ketik nama (min 3 huruf) atau 4 angka akhir WA → cocokkan nama + WA tersamar → <b>Check-in</b> (🔵).</td></tr>
+  <tr><td>Peserta belum daftar / tanpa HP</td><td>Ramai: arahkan ke poster QR daftar. Tanpa HP: buka <b>Daftarkan di sini</b> → nama (+ WA kalau ada) → langsung check-in (🔵).</td></tr>
+  <tr><td>"PIN salah"</td><td>PIN mungkin diganti → tanya koordinator → "Keluar / ganti PIN" di bawah halaman. Terlalu sering salah = terkunci 10 menit.</td></tr>
+  <tr><td>Sinyal mati total</td><td>Tulis di <b>kertas cadangan</b>: nama · 4 angka akhir WA · jam · sesi. Serahkan ke koordinator untuk diinput nanti.</td></tr>
+</table>
+
+<h2>Sebelum pintu dibuka</h2>
+<ul>
+  <li>HP terisi penuh + powerbank · kecerahan layar tinggi · volume nyala.</li>
+  <li>Tes 1 kali scan (minta tiket teman / tiket uji) → harus 🟢 / 🟡.</li>
+  <li>Cek sesi aktif sama dengan petugas lain.</li>
+</ul>
+
+<script src="vendor/qrcode.js?v=4"></script>
+<script src="js/config.js?v=4"></script>
+<script src="js/api.js?v=4"></script>
+<script>
+  (function () {
+    var url = location.href.replace(/kartu\.html.*$/, 'scan.html');
+    document.getElementById('urlScanner').textContent = url.replace(/^https?:\/\//, '');
+    var qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+    document.getElementById('qrScanner').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    api({ aksi: 'info' }).then(function (r) { if (r && r.ok && r.nama_event) document.getElementById('namaEvent').textContent = r.nama_event + ' · Komunitas Film Kupang'; }).catch(function () {});
+  })();
+</script>
+</body>
+</html>

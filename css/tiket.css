@@ -25,3 +25,6 @@ button:disabled { opacity: .5; }
 img.tiket { width: 100%; border-radius: 14px; display: block; }
 .token { font-family: ui-monospace, Menlo, monospace; font-size: 28px; letter-spacing: 2px; }
 .sembunyi { display: none !important; }
+.daftar-tiket { list-style: none; padding: 0; margin: 0; }
+.daftar-tiket button { margin-top: 8px; font-size: 16px; text-align: left; }
+@media print { .banner-uji, .tanpa-cetak { display: none !important; } }

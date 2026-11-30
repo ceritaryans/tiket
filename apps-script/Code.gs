@@ -34,6 +34,9 @@ function onOpen() {
     .addSeparator()
     .addItem('Perbarui laporan (RINGKASAN, KEHADIRAN, PER_SESI)', 'perbaruiLaporan')
     .addItem('Lihat PIN petugas', 'lihatPin')
+    .addSeparator()
+    .addItem('Mulai LIVE (sekali, sebelum link disebar)', 'mulaiLive')
+    .addItem('Darurat: kembali ke mode UJI', 'kembaliUji')
     .addToUi();
 }
 
@@ -196,6 +199,7 @@ function normalWa_(s) {
 }
 
 function maskWa_(wa) {
+  if (!wa) return '-'; // daftar oleh petugas tanpa nomor WA
   var lokal = wa.indexOf('62') === 0 ? '0' + wa.slice(2) : wa;
   return lokal.slice(0, 4) + '****' + lokal.slice(-4);
 }
@@ -235,6 +239,8 @@ function doPost(e) {
     if (aksi === 'daftar') return json_(daftar_(req));
     if (aksi === 'cekpin') return json_(cekPin_(req.pin));
     if (aksi === 'scan') return json_(scan_(req));
+    if (aksi === 'cari') return json_(cari_(req));
+    if (aksi === 'daftarpetugas') return json_(daftarPetugas_(req));
     return json_({ ok: false, pesan: 'Aksi tidak dikenal.' });
   } catch (err) {
     Logger.log(err && err.stack);
@@ -409,13 +415,70 @@ function scan_(req) {
   }
 
   var hasil = denganKunci_(function () {
-    return catatScan_(token, String(req.sesi || ''), scanId, String(req.perangkat || '').slice(0, 40), new Date());
+    return catatScan_(token, String(req.sesi || ''), scanId, String(req.perangkat || '').slice(0, 40), new Date(), req.manual === true);
   });
   if (hasil.ok && scanId) cache.put('sid_' + scanId, JSON.stringify(hasil), 21600);
   return hasil;
 }
 
-function catatScan_(token, sesiDipilih, scanId, perangkat, now) {
+/* ---------- CARI MANUAL (petugas) ---------- */
+
+/** q = nama (min 3 huruf) atau digit akhir WA (min 3 angka). Maks 5 hasil, WA tersamar. */
+function cari_(req) {
+  var pin = cekPin_(req.pin);
+  if (!pin.ok) return pin;
+  var q = String(req.q || '').trim();
+  var digit = q.replace(/\D/g, '');
+  var pakaiWa = /^[\d\s+\-]+$/.test(q) && digit.length >= 3;
+  var qn = namaNormal_(q);
+  if (!pakaiWa && qn.length < 3) return { ok: false, pesan: 'Ketik minimal 3 huruf nama atau 3–4 angka terakhir WA.' };
+
+  var mode = bacaPengaturan_().MODE || 'UJI', sesi = String(req.sesi || '');
+  var shP = sheet_(TAB.PESERTA), hasil = [];
+  if (shP.getLastRow() < 2) return { ok: true, hasil: [] };
+  var dp = shP.getRange(2, 1, shP.getLastRow() - 1, KOLOM.PESERTA.length).getValues();
+  for (var i = 0; i < dp.length && hasil.length < 5; i++) {
+    var r = dp[i];
+    if (String(r[9]) !== mode) continue;
+    var cocok = pakaiWa ? String(r[4]).slice(-digit.length) === digit : String(r[3]).indexOf(qn) >= 0;
+    if (cocok) hasil.push({ token: r[1], nama: r[2], wa_masked: r[5] });
+  }
+  // Tandai yang sudah masuk di sesi ini
+  var shS = sheet_(TAB.SCAN);
+  if (hasil.length && shS.getLastRow() > 1) {
+    var ds = shS.getRange(2, 1, shS.getLastRow() - 1, KOLOM.SCAN.length).getValues();
+    hasil.forEach(function (h) {
+      h.sudah = ds.some(function (r) { return r[2] === h.token && r[5] === sesi && (r[8] === 'MASUK' || r[8] === 'MANUAL') && String(r[10]) === mode; });
+    });
+  }
+  return { ok: true, hasil: hasil };
+}
+
+/* ---------- DAFTAR OLEH PETUGAS (peserta tanpa HP/kuota) → langsung check-in 🔵 ---------- */
+
+function daftarPetugas_(req) {
+  var pin = cekPin_(req.pin);
+  if (!pin.ok) return pin;
+  var nama = rapikanNama_(req.nama);
+  if (!nama) return { ok: false, pesan: 'Nama wajib diisi.' };
+  var waMentah = String(req.wa || '').trim(), wa = '';
+  if (waMentah) { wa = normalWa_(waMentah); if (!wa) return { ok: false, pesan: 'Nomor WA tidak valid (kosongkan kalau tidak ada).' }; }
+  var scanId = String(req.scan_id || '').slice(0, 64);
+  var cache = CacheService.getScriptCache();
+  if (scanId) { var lama = cache.get('sid_' + scanId); if (lama) return JSON.parse(lama); }
+
+  var hasil = denganKunci_(function () {
+    var d = simpanPeserta_(nama, wa, 'petugas', {});
+    if (!d.ok) return d;
+    var s = catatScan_(d.token, String(req.sesi || ''), scanId, String(req.perangkat || '').slice(0, 40), new Date(), true);
+    s.baru = d.baru;
+    return s;
+  });
+  if (hasil.ok && scanId) cache.put('sid_' + scanId, JSON.stringify(hasil), 21600);
+  return hasil;
+}
+
+function catatScan_(token, sesiDipilih, scanId, perangkat, now, manual) {
   var p = bacaPengaturan_();
   var mode = p.MODE || 'UJI';
   var daftarSesi = bacaSesi_();
@@ -435,12 +498,12 @@ function catatScan_(token, sesiDipilih, scanId, perangkat, now) {
   if (!peserta) {
     status = 'TIDAK DIKENAL';
   } else {
-    status = 'MASUK';
+    status = manual ? 'MANUAL' : 'MASUK'; // MANUAL = check-in lewat cari nama / daftar petugas (dihitung sebagai kedatangan)
     if (shS.getLastRow() > 1) {
       var ds = shS.getRange(2, 1, shS.getLastRow() - 1, KOLOM.SCAN.length).getValues();
       for (var j = 0; j < ds.length; j++) {
         var r = ds[j];
-        if (r[2] === token && r[5] === sesiDipilih && r[8] === 'MASUK' && String(r[10]) === mode) {
+        if (r[2] === token && r[5] === sesiDipilih && (r[8] === 'MASUK' || r[8] === 'MANUAL') && String(r[10]) === mode) {
           status = 'SUDAH MASUK';
           pertama = Utilities.formatDate(new Date(r[0]), TZ, 'HH:mm');
           break;
@@ -510,7 +573,47 @@ function resetSandbox() {
       ui.ButtonSet.YES_NO);
     if (jawab !== ui.Button.YES) return;
   }
-  var hasil = denganKunci_(function () {
+  var hasil = pindahUji_();
+  tampilkan_(hasil.ok ? 'Reset selesai: ' + hasil.total + ' baris UJI dipindah ke ARSIP_UJI.' : hasil.pesan);
+}
+
+/** Mulai event sungguhan: data UJI → ARSIP_UJI, MODE = LIVE. Banner UJI hilang dari halaman. */
+function mulaiLive() {
+  var ui = SpreadsheetApp.getUi();
+  if ((bacaPengaturan_().MODE || 'UJI') === 'LIVE') { ui.alert('MODE sudah LIVE.'); return; }
+  var jawab = ui.alert('Mulai LIVE',
+    'Ini dilakukan SEKALI sebelum link daftar disebar ke publik.\n\n' +
+    '1. Semua data UJI di PESERTA & SCAN dipindah ke ARSIP_UJI (tidak dihapus).\n' +
+    '2. MODE diubah ke LIVE: banner "MODE UJI" hilang, tiket uji lama jadi 🔴 TIDAK DIKENAL.\n' +
+    '3. Data contoh tidak bisa diisi lagi.\n\n' +
+    'Sudah cek NAMA_EVENT, tab SESI (jadwal asli), dan tab FORM (kolom dikunci)?', ui.ButtonSet.YES_NO);
+  if (jawab !== ui.Button.YES) return;
+  var hasil = pindahUji_();
+  if (!hasil.ok) { ui.alert(hasil.pesan); return; }
+  setPengaturan_('MODE', 'LIVE');
+  perbaruiLaporan_();
+  ui.alert('MODE = LIVE ✅\n' + hasil.total + ' baris UJI dipindah ke ARSIP_UJI.\nMulai sekarang semua pendaftaran & scan tercatat sebagai data asli.');
+}
+
+/** Darurat: kembali ke UJI (data LIVE tetap ada, hanya tidak dihitung selama UJI). */
+function kembaliUji() {
+  var ui = SpreadsheetApp.getUi();
+  var jawab = ui.alert('Kembali ke mode UJI',
+    'Data LIVE tidak dihapus, tapi selama mode UJI tidak tampil di laporan dan tiket LIVE jadi 🔴 di scanner. Lanjut?', ui.ButtonSet.YES_NO);
+  if (jawab !== ui.Button.YES) return;
+  setPengaturan_('MODE', 'UJI');
+  ui.alert('MODE = UJI.');
+}
+
+function setPengaturan_(kunci, nilai) {
+  var sh = sheet_(TAB.PENGATURAN);
+  var kol = sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 1).getDisplayValues();
+  for (var i = 0; i < kol.length; i++) if (String(kol[i][0]).trim() === kunci) { sh.getRange(i + 2, 2).setValue(nilai); return; }
+  sh.appendRow([kunci, nilai, '']);
+}
+
+function pindahUji_() {
+  return denganKunci_(function () {
     var arsip = sheet_(TAB.ARSIP), now = new Date(), total = 0;
     var teks = function (r) { return r.map(function (v) { return typeof v === 'string' ? aman_(v) : v; }); };
     [[TAB.PESERTA, KOLOM.PESERTA.length, 9], [TAB.SCAN, KOLOM.SCAN.length, 10]].forEach(function (cfg) {
@@ -534,7 +637,6 @@ function resetSandbox() {
     });
     return { ok: true, total: total };
   });
-  tampilkan_(hasil.ok ? 'Reset selesai: ' + hasil.total + ' baris UJI dipindah ke ARSIP_UJI.' : hasil.pesan);
 }
 
 /* ===================== LAPORAN ===================== */
@@ -576,13 +678,14 @@ function perbaruiLaporan_() {
 
   judul('A12', 'KEHADIRAN'); judul('B12', '');
   var K = [
-    ['Hadir (orang unik, semua hari)', '=IFERROR(COUNTUNIQUE(FILTER(SCAN!C2:C,SCAN!K2:K=' + MODE + ',SCAN!I2:I="MASUK")),0)'],
+    ['Hadir (orang unik, semua hari)', '=IFERROR(COUNTUNIQUE(FILTER(SCAN!C2:C,SCAN!K2:K=' + MODE + ',(SCAN!I2:I="MASUK")+(SCAN!I2:I="MANUAL"))),0)'],
     ['Belum hadir / no-show', '=MAX(0,B6-B13)'],
     ['% hadir', '=IF(B6=0,"",B13/B6)'],
     ['Total scan', '=COUNTIFS(SCAN!K2:K,' + MODE + ')'],
     ['🟢 MASUK', '=COUNTIFS(SCAN!K2:K,' + MODE + ',SCAN!I2:I,"MASUK")'],
     ['🟡 SUDAH MASUK', '=COUNTIFS(SCAN!K2:K,' + MODE + ',SCAN!I2:I,"SUDAH MASUK")'],
     ['🔴 TIDAK DIKENAL', '=COUNTIFS(SCAN!K2:K,' + MODE + ',SCAN!I2:I,"TIDAK DIKENAL")'],
+    ['🔵 MANUAL (cari nama / daftar petugas)', '=COUNTIFS(SCAN!K2:K,' + MODE + ',SCAN!I2:I,"MANUAL")'],
     ['Sesi pilihan petugas ≠ jadwal', '=COUNTIFS(SCAN!K2:K,' + MODE + ',SCAN!H2:H,"T")']
   ];
   R.getRange(13, 1, K.length, 1).setValues(K.map(function (r) { return [r[0]]; }));
@@ -590,12 +693,12 @@ function perbaruiLaporan_() {
   R.getRange('B15').setNumberFormat('0%');
 
   // Per sesi (dinamis dari tab SESI, maks 17 sesi)
-  judul('A22', 'PER SESI (kedatangan = scan 🟢 pertama di sesi itu)');
+  judul('A22', 'PER SESI (kedatangan = 🟢 MASUK + 🔵 MANUAL pertama di sesi itu)');
   R.getRange('A23:I23').setValues([['kode', 'nama sesi', 'tanggal', 'jam mulai', '🟢 kedatangan', '🟡 sudah masuk', '≠ jadwal', 'kuota', '% kuota']])
     .setFontWeight('bold').setBackground('#e5e7eb');
   var rg = 'A24:A40';
   tulis('A24', '=IFERROR(FILTER(SESI!A2:D,SESI!A2:A<>""),"")');
-  tulis('E24', '=ARRAYFORMULA(IF(' + rg + '="","",COUNTIFS(SCAN!F2:F,' + rg + ',SCAN!I2:I,"MASUK",SCAN!K2:K,' + MODE + ')))');
+  tulis('E24', '=ARRAYFORMULA(IF(' + rg + '="","",COUNTIFS(SCAN!F2:F,' + rg + ',SCAN!I2:I,"MASUK",SCAN!K2:K,' + MODE + ')+COUNTIFS(SCAN!F2:F,' + rg + ',SCAN!I2:I,"MANUAL",SCAN!K2:K,' + MODE + ')))');
   tulis('F24', '=ARRAYFORMULA(IF(' + rg + '="","",COUNTIFS(SCAN!F2:F,' + rg + ',SCAN!I2:I,"SUDAH MASUK",SCAN!K2:K,' + MODE + ')))');
   tulis('G24', '=ARRAYFORMULA(IF(' + rg + '="","",COUNTIFS(SCAN!F2:F,' + rg + ',SCAN!H2:H,"T",SCAN!K2:K,' + MODE + ')))');
   tulis('H24', '=ARRAYFORMULA(IF(' + rg + '="","",IFERROR(VLOOKUP(' + rg + ',SESI!A2:F,6,FALSE),"")))');
@@ -608,7 +711,7 @@ function perbaruiLaporan_() {
   tulis('A44', '=IFERROR(UNIQUE(FILTER(SESI!C2:C,SESI!C2:C<>"")),"")');
   for (var d = 44; d <= 50; d++) {
     tulis('B' + d, '=IF(A' + d + '="","",IFERROR(COUNTUNIQUE(FILTER(SCAN!C$2:C,SCAN!K$2:K=' + MODE +
-      ',SCAN!I$2:I="MASUK",IFERROR(VLOOKUP(SCAN!F$2:F,SESI!$A$2:$C,3,FALSE),"")=A' + d + ')),0))');
+      ',(SCAN!I$2:I="MASUK")+(SCAN!I$2:I="MANUAL"),IFERROR(VLOOKUP(SCAN!F$2:F,SESI!$A$2:$C,3,FALSE),"")=A' + d + ')),0))');
   }
 
   judul('D42', 'PENDAFTARAN PER TANGGAL'); judul('E42', '');
@@ -617,7 +720,7 @@ function perbaruiLaporan_() {
   R.getRange('D44:D200').setNumberFormat('yyyy-mm-dd');
 
   judul('G42', 'KEDATANGAN PER JAM'); judul('H42', ''); judul('I42', '');
-  tulis('G43', '=IFERROR(QUERY(SCAN!A1:K,"select toDate(A), hour(A), count(C) where I = \'MASUK\' and K = \'"&' + MODE +
+  tulis('G43', '=IFERROR(QUERY(SCAN!A1:K,"select toDate(A), hour(A), count(C) where (I = \'MASUK\' or I = \'MANUAL\') and K = \'"&' + MODE +
     '&"\' group by toDate(A), hour(A) order by toDate(A), hour(A) label toDate(A) \'tanggal\', hour(A) \'jam\', count(C) \'masuk\'",1),"belum ada data")');
   R.getRange('G44:G200').setNumberFormat('yyyy-mm-dd');
 
@@ -639,7 +742,7 @@ function perbaruiLaporan_() {
   /* ---------- KEHADIRAN (matriks peserta × sesi) ---------- */
   var H = ss.getSheetByName(TAB.KEHADIRAN) || ss.insertSheet(TAB.KEHADIRAN);
   H.clear();
-  H.getRange('A1').setValue('Kehadiran per peserta × sesi (✓ = tercatat 🟢 MASUK di sesi itu). Terisi otomatis. Kalau SESI diubah: Ticketing → Perbarui laporan.')
+  H.getRange('A1').setValue('Kehadiran per peserta × sesi (✓ = tercatat 🟢 MASUK / 🔵 MANUAL di sesi itu). Terisi otomatis. Kalau SESI diubah: Ticketing → Perbarui laporan.')
     .setFontStyle('italic').setFontColor('#6b7280');
   var kolomSesi = sesi.map(function (s) { return s.kode; });
   var head = ['id', 'nama', 'wa (tersamar)', 'token'].concat(kolomSesi).concat(['jumlah sesi']);
@@ -653,7 +756,8 @@ function perbaruiLaporan_() {
   kolomSesi.forEach(function (k, i) {
     var c = huruf_(5 + i);
     H.getRange(c + '4').setFormula('=ARRAYFORMULA(IF($D$4:$D="","",IF(COUNTIFS(SCAN!$C$2:$C,$D$4:$D,SCAN!$F$2:$F,"' + k +
-      '",SCAN!$I$2:$I,"MASUK",SCAN!$K$2:$K,' + MODE + ')>0,"✓","")))');
+      '",SCAN!$I$2:$I,"MASUK",SCAN!$K$2:$K,' + MODE + ')+COUNTIFS(SCAN!$C$2:$C,$D$4:$D,SCAN!$F$2:$F,"' + k +
+      '",SCAN!$I$2:$I,"MANUAL",SCAN!$K$2:$K,' + MODE + ')>0,"✓","")))');
     cek.push('(' + c + '4:' + c + '="✓")');
   });
   if (cek.length) {
@@ -673,7 +777,7 @@ function perbaruiLaporan_() {
     .setFontWeight('bold').setFontSize(14).setBackground('#fef3c7');
   S.getRange('C1').setFormula('=IFERROR(VLOOKUP(B1,SESI!A:B,2,FALSE),"")').setFontWeight('bold');
   S.getRange('A2').setValue('Kedatangan (orang unik)');
-  S.getRange('B2').setFormula('=IFERROR(COUNTUNIQUE(FILTER(SCAN!C2:C,SCAN!F2:F=$B$1,SCAN!I2:I="MASUK",SCAN!K2:K=' + MODE + ')),0)').setFontWeight('bold');
+  S.getRange('B2').setFormula('=IFERROR(COUNTUNIQUE(FILTER(SCAN!C2:C,SCAN!F2:F=$B$1,(SCAN!I2:I="MASUK")+(SCAN!I2:I="MANUAL"),SCAN!K2:K=' + MODE + ')),0)').setFontWeight('bold');
   S.getRange('A4:F4').setValues([['waktu scan', 'nama', 'token', 'status', 'perangkat', 'id peserta']])
     .setFontWeight('bold').setBackground('#1f2937').setFontColor('#ffffff');
   S.getRange('A5').setFormula('=IFERROR(SORT(FILTER({SCAN!A2:A,SCAN!E2:E,SCAN!C2:C,SCAN!I2:I,SCAN!J2:J,SCAN!D2:D},SCAN!F2:F=$B$1,SCAN!K2:K=' + MODE +

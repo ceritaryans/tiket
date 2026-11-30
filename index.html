@@ -5,13 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f1115">
 <title>Daftar Penonton</title>
-<link rel="stylesheet" href="css/tiket.css?v=3">
+<link rel="stylesheet" href="css/tiket.css?v=4">
 </head>
 <body>
 <div id="bannerUji" class="banner-uji sembunyi">MODE UJI — data percobaan, boleh dicoba sepuasnya</div>
 
 <h1 id="judul">Daftar Penonton</h1>
 <p class="sub" id="subjudul">Isi nama dan nomor WA untuk mendapat tiket QR (gratis).</p>
+
+<div id="tiketSaya" class="kartu sembunyi">
+  <label style="margin-top:0">🎟️ Tiket tersimpan di HP ini</label>
+  <ul class="daftar-tiket" id="daftarTiketSaya"></ul>
+</div>
 
 <form id="form" class="kartu" novalidate>
   <label for="nama">Nama</label>
@@ -35,9 +40,9 @@
   </div>
 </section>
 
-<script src="vendor/qrcode.js?v=3"></script>
-<script src="js/config.js?v=3"></script>
-<script src="js/api.js?v=3"></script>
+<script src="vendor/qrcode.js?v=4"></script>
+<script src="js/config.js?v=4"></script>
+<script src="js/api.js?v=4"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -50,6 +55,7 @@
     if (r.nama_event) { $('judul').textContent = 'Daftar · ' + r.nama_event; document.title = 'Daftar · ' + r.nama_event; }
     if (r.teks_persetujuan) $('teksSetuju').textContent = r.teks_persetujuan;
     buatKolomTambahan(r.form || []);
+    tampilTiketSaya();
   }).catch(function (e) { $('galat').textContent = 'Tidak bisa menghubungi server: ' + e.message; });
 
   $('form').addEventListener('submit', function (ev) {
@@ -98,8 +104,35 @@
     });
   }
 
+  /* ---------- Tiket tersimpan di HP (localStorage) ---------- */
+  function bacaTiketSaya() {
+    try { var a = JSON.parse(simpan.get('tiket_saya') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function simpanTiketSaya(r) {
+    var a = bacaTiketSaya().filter(function (t) { return t.token !== r.token; });
+    a.unshift({ token: r.token, nama: r.nama, nama_event: r.nama_event, mode: r.mode });
+    simpan.set('tiket_saya', JSON.stringify(a.slice(0, 10)));
+  }
+  function tampilTiketSaya() {
+    // Hanya tiket dari mode yang sedang berjalan (tiket UJI tidak tampil setelah LIVE)
+    var a = bacaTiketSaya().filter(function (t) { return !info.mode || t.mode === info.mode; });
+    var ul = $('daftarTiketSaya'); ul.innerHTML = '';
+    $('tiketSaya').classList.toggle('sembunyi', !a.length);
+    a.forEach(function (t) {
+      var li = document.createElement('li');
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'sekunder';
+      b.textContent = t.nama + ' · ' + t.token;
+      b.onclick = function () { t.baru = null; tampilTiket(t); };
+      li.appendChild(b); ul.appendChild(li);
+    });
+  }
+
   function tampilTiket(r) {
-    $('statusDaftar').textContent = r.baru ? '✅ Pendaftaran berhasil' : 'ℹ️ Kamu sudah terdaftar — ini tiketmu yang sama.';
+    simpanTiketSaya(r);
+    $('statusDaftar').textContent = r.baru === null ? '🎟️ Tiket tersimpan di HP ini' :
+      r.baru ? '✅ Pendaftaran berhasil' : 'ℹ️ Kamu sudah terdaftar — ini tiketmu yang sama.';
+    $('tiketSaya').classList.add('sembunyi');
     var canvas = gambarTiket(r);
     $('gambarTiket').src = canvas.toDataURL('image/png');
     tiketNama = 'tiket-' + r.token + '.png';
@@ -162,6 +195,7 @@
   $('daftarLagi').onclick = function () {
     $('nama').value = ''; $('setuju').checked = false;
     $('hasil').classList.add('sembunyi'); $('form').classList.remove('sembunyi');
+    tampilTiketSaya();
     $('nama').focus();
   };
 })();
