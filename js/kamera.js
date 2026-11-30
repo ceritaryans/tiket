@@ -4,6 +4,8 @@
   var stream = null, video = null, timer = null, detector = null, canvas, ctx, busy = false;
 
   function pilihDetector() {
+    // ?mesin=jsqr di URL → paksa jsQR (untuk menguji jalur iPhone di Android).
+    if (/[?&]mesin=jsqr/.test(location.search)) return Promise.resolve(null);
     if (!('BarcodeDetector' in window)) return Promise.resolve(null);
     try {
       return window.BarcodeDetector.getSupportedFormats()

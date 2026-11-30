@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0f1115">
+<meta name="robots" content="noindex">
+<title>Scanner Petugas</title>
+<link rel="stylesheet" href="css/tiket.css">
+<style>
+  #sesiAktif { margin: 0 -16px; padding: 14px 16px; text-align: center; color: #fff; }
+  #sesiAktif .kode { font-size: 14px; opacity: .85; letter-spacing: 1px; }
+  #sesiAktif .nama { font-size: 28px; font-weight: 800; line-height: 1.15; }
+  .baris { display: flex; gap: 8px; align-items: center; }
+  .baris > * { margin-top: 0; }
+  .saran { font-size: 14px; color: var(--redup); margin-top: 6px; }
+  .saran button { width: auto; padding: 4px 10px; font-size: 14px; margin: 0 0 0 6px; }
+  video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #000; border-radius: 12px; display: block; }
+  .prefiks { font-family: ui-monospace, Menlo, monospace; font-size: 20px; font-weight: 700; padding: 0 4px; }
+  #tokenManual { font-family: ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: 3px; font-size: 22px; }
+  #overlay { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #fff; }
+  #overlay .ikon { font-size: 96px; line-height: 1; }
+  #overlay .status { font-size: 44px; font-weight: 900; margin: 12px 0 4px; }
+  #overlay .nama { font-size: 30px; font-weight: 700; }
+  #overlay .detail { font-size: 18px; opacity: .9; margin-top: 12px; }
+  #overlay .tutup { position: absolute; bottom: 24px; font-size: 15px; opacity: .8; }
+  .riwayat { list-style: none; padding: 0; margin: 0; font-size: 15px; }
+  .riwayat li { padding: 8px 0; border-bottom: 1px solid var(--garis); display: flex; justify-content: space-between; gap: 8px; }
+</style>
+</head>
+<body>
+<div id="bannerUji" class="banner-uji sembunyi">MODE UJI — scan percobaan</div>
+<div id="peringatanApp" class="peringatan sembunyi">Kamu membuka link ini dari dalam aplikasi (WA/IG). Kamera bisa tidak jalan — buka link ini di <b>Chrome</b> (Android) atau <b>Safari</b> (iPhone).</div>
+
+<!-- Layar PIN -->
+<section id="layarPin">
+  <h1>Scanner Petugas</h1>
+  <p class="sub" id="namaEvent"></p>
+  <form id="formPin" class="kartu">
+    <label for="pin">PIN petugas</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+    <button type="submit" id="masukPin">Masuk</button>
+    <div id="galatPin" class="galat"></div>
+  </form>
+</section>
+
+<!-- Layar scanner -->
+<section id="layarScan" class="sembunyi">
+  <div id="sesiAktif"><div class="kode" id="sesiKode">—</div><div class="nama" id="sesiNama">Memuat sesi…</div></div>
+
+  <div class="kartu">
+    <label for="pilihSesi" style="margin-top:0">Sesi</label>
+    <select id="pilihSesi"></select>
+    <div class="saran" id="saran"></div>
+  </div>
+
+  <video id="video" class="sembunyi"></video>
+  <button id="tombolKamera">▶ Mulai kamera</button>
+
+  <form id="formManual" class="kartu">
+    <label for="tokenManual" style="margin-top:0">Input token manual</label>
+    <div class="baris">
+      <span class="prefiks">KFK-</span>
+      <input id="tokenManual" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXXX">
+    </div>
+    <button type="submit" class="sekunder">Cek token</button>
+  </form>
+
+  <div class="kartu">
+    <label style="margin-top:0">Scan terakhir (perangkat ini)</label>
+    <ul class="riwayat" id="riwayat"><li class="kecil">Belum ada</li></ul>
+  </div>
+  <p class="kecil tengah"><span id="perangkat"></span> · <a href="#" id="keluar" style="color:var(--redup)">Keluar / ganti PIN</a></p>
+</section>
+
+<div id="overlay" class="sembunyi"></div>
+
+<script src="vendor/jsQR.js"></script>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/kamera.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var WARNA_SESI = ['#7c3aed', '#0e7490', '#be185d', '#15803d', '#c2410c', '#1d4ed8', '#4d7c0f', '#a16207'];
+  var info = null, pin = simpan.get('tiket_pin') || '', sesiKini = '', sibuk = false, terakhir = {}, audio = null, riwayat = [];
+  var perangkat = simpan.get('tiket_perangkat');
+  if (!perangkat) { perangkat = 'HP-' + Math.random().toString(36).slice(2, 6).toUpperCase(); simpan.set('tiket_perangkat', perangkat); }
+  $('perangkat').textContent = 'Perangkat ' + perangkat;
+  if (inAppBrowser()) $('peringatanApp').classList.remove('sembunyi');
+
+  /* ---------- Info & PIN ---------- */
+  var infoSiap = api({ aksi: 'info' }).then(function (r) {
+    if (!r || !r.ok) throw new Error((r && r.pesan) || 'Gagal memuat info');
+    info = r;
+    if (r.mode !== 'LIVE') $('bannerUji').classList.remove('sembunyi');
+    $('namaEvent').textContent = r.nama_event || '';
+    return r;
+  }).catch(function (e) { $('galatPin').textContent = 'Tidak bisa menghubungi server: ' + e.message; throw e; });
+
+  function cobaMasuk(p, otomatis) {
+    $('masukPin').disabled = true; $('galatPin').textContent = '';
+    return api({ aksi: 'cekpin', pin: p }).then(function (r) {
+      if (!r.ok) throw new Error(r.pesan || 'PIN salah');
+      pin = p; simpan.set('tiket_pin', p);
+      return infoSiap.then(bukaScanner);
+    }).catch(function (e) {
+      if (otomatis) simpan.del('tiket_pin');
+      $('galatPin').textContent = e.message;
+    }).then(function () { $('masukPin').disabled = false; });
+  }
+  $('formPin').addEventListener('submit', function (ev) { ev.preventDefault(); siapkanAudio(); cobaMasuk($('pin').value.trim(), false); });
+  if (pin) cobaMasuk(pin, true);
+
+  $('keluar').onclick = function (ev) {
+    ev.preventDefault(); Kamera.berhenti(); simpan.del('tiket_pin'); pin = ''; location.reload();
+  };
+
+  /* ---------- Sesi ---------- */
+  function waktuSesi(s) { return new Date(s.tanggal + 'T' + s.jam_mulai + ':00+08:00').getTime(); }
+  // Sama dengan server: berlaku dari (jam_mulai − BUKA_PINTU_MENIT) sampai jendela sesi berikutnya dibuka.
+  function sesiJadwal() {
+    var urut = info.sesi.filter(function (s) { return !isNaN(waktuSesi(s)); }).sort(function (a, b) { return waktuSesi(a) - waktuSesi(b); });
+    if (!urut.length) return info.sesi.length ? info.sesi[0].kode : '';
+    var pilih = urut[0].kode, t = Date.now(), buka = (info.buka_pintu_menit || 30) * 60000;
+    urut.forEach(function (s) { if (t >= waktuSesi(s) - buka) pilih = s.kode; });
+    return pilih;
+  }
+  function cariSesi(kode) { for (var i = 0; i < info.sesi.length; i++) if (info.sesi[i].kode === kode) return info.sesi[i]; return null; }
+  function labelSesi(s) { return s.kode + ' · ' + s.nama + ' (' + s.tanggal.slice(5) + ' ' + s.jam_mulai + ')'; }
+
+  function bukaScanner() {
+    $('layarPin').classList.add('sembunyi'); $('layarScan').classList.remove('sembunyi');
+    var sel = $('pilihSesi'); sel.innerHTML = '';
+    info.sesi.forEach(function (s) { var o = document.createElement('option'); o.value = s.kode; o.textContent = labelSesi(s); sel.appendChild(o); });
+    setSesi(sesiJadwal());
+    setInterval(perbaruiSaran, 60000);
+  }
+  function setSesi(kode) {
+    sesiKini = kode; $('pilihSesi').value = kode;
+    var s = cariSesi(kode) || { kode: kode, nama: '' }, idx = Math.max(0, info.sesi.indexOf(s));
+    $('sesiKode').textContent = 'SESI AKTIF · ' + s.kode;
+    $('sesiNama').textContent = s.nama;
+    $('sesiAktif').style.background = WARNA_SESI[idx % WARNA_SESI.length];
+    perbaruiSaran();
+  }
+  function perbaruiSaran() {
+    var j = sesiJadwal(), s = cariSesi(j);
+    if (!s) { $('saran').textContent = ''; return; }
+    $('saran').innerHTML = '';
+    var t = document.createElement('span');
+    t.textContent = (j === sesiKini ? '✓ Sesuai jadwal: ' : 'Saran jadwal: ') + s.kode + ' · ' + s.nama;
+    $('saran').appendChild(t);
+    if (j !== sesiKini) {
+      var b = document.createElement('button'); b.className = 'sekunder'; b.textContent = 'Pakai';
+      b.onclick = function () { gantiSesi(j); };
+      $('saran').appendChild(b);
+    }
+  }
+  function gantiSesi(kode) {
+    var s = cariSesi(kode);
+    if (kode === sesiKini) return;
+    if (confirm('Pindah ke ' + (s ? s.kode + ' · ' + s.nama : kode) + '?')) setSesi(kode);
+    else $('pilihSesi').value = sesiKini;
+  }
+  $('pilihSesi').addEventListener('change', function () { gantiSesi(this.value); });
+
+  /* ---------- Kamera ---------- */
+  $('tombolKamera').onclick = function () {
+    siapkanAudio();
+    if (Kamera.aktif()) {
+      Kamera.berhenti(); $('video').classList.add('sembunyi'); $('tombolKamera').textContent = '▶ Mulai kamera';
+      return;
+    }
+    $('tombolKamera').textContent = 'Membuka kamera…';
+    $('video').classList.remove('sembunyi');
+    Kamera.mulai($('video'), function (data) { prosesToken(data); })
+      .then(function () { $('tombolKamera').textContent = '⏸ Jeda kamera'; })
+      .catch(function (e) {
+        $('video').classList.add('sembunyi'); $('tombolKamera').textContent = '▶ Mulai kamera';
+        alert('Kamera gagal: ' + e.message + '\n\nPakai input token manual.');
+      });
+  };
+
+  /* ---------- Manual ---------- */
+  $('tokenManual').addEventListener('input', function () {
+    this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  });
+  $('formManual').addEventListener('submit', function (ev) {
+    ev.preventDefault(); siapkanAudio();
+    var v = $('tokenManual').value.trim();
+    if (v.length !== 6) { alert('Token = 6 karakter setelah KFK-'); return; }
+    terakhir = {}; // input manual tidak kena debounce
+    prosesToken('KFK-' + v, true);
+  });
+
+  /* ---------- Proses scan ---------- */
+  function prosesToken(raw, manual) {
+    if (sibuk || !$('overlay').classList.contains('sembunyi')) return;
+    var m = String(raw).toUpperCase().match(/KFK-[A-Z0-9]{6}/);
+    var token = m ? m[0] : String(raw).slice(0, 40);
+    var now = Date.now();
+    if (terakhir[token] && now - terakhir[token] < 3000) return; // debounce 3 detik
+    terakhir[token] = now;
+    sibuk = true;
+    tampilOverlay('#374151', '⏳', 'Mengecek…', token, '');
+    var scanId = perangkat + '-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+    api({ aksi: 'scan', pin: pin, token: token, sesi: sesiKini, scan_id: scanId, perangkat: perangkat })
+      .then(function (r) {
+        if (!r.ok) {
+          if (r.kode === 'PIN_SALAH' || r.kode === 'PIN_TERKUNCI') { simpan.del('tiket_pin'); }
+          throw new Error(r.pesan || 'Gagal');
+        }
+        hasilScan(r, manual);
+      })
+      .catch(function (e) { bunyi('merah'); tampilOverlay('#7f1d1d', '⚠️', 'GAGAL KIRIM', token, e.message + ' — coba lagi.', 3500); })
+      .then(function () { sibuk = false; terakhir[token] = Date.now(); });
+  }
+
+  function hasilScan(r, manual) {
+    var s = cariSesi(r.sesi), sesiTeks = 'Sesi ' + r.sesi + (s ? ' · ' + s.nama : '');
+    if (r.status === 'MASUK') {
+      bunyi('hijau'); tampilOverlay('#15803d', '🟢', 'MASUK', r.nama, sesiTeks + (manual ? ' · input manual' : ''), 2200);
+    } else if (r.status === 'SUDAH MASUK') {
+      bunyi('kuning'); tampilOverlay('#a16207', '🟡', 'SUDAH MASUK', r.nama, sesiTeks + (r.pertama_masuk ? ' · pertama ' + r.pertama_masuk : '') + ' · boleh masuk, tidak dihitung dobel', 3000);
+    } else {
+      bunyi('merah'); tampilOverlay('#b91c1c', '🔴', 'TIDAK DIKENAL', r.token, 'Token tidak terdaftar. Arahkan ke jalur daftar.', 3500);
+    }
+    riwayat.unshift({ jam: new Date().toTimeString().slice(0, 5), status: r.status, nama: r.nama || r.token, sesi: r.sesi });
+    riwayat = riwayat.slice(0, 5);
+    var ul = $('riwayat'); ul.innerHTML = '';
+    riwayat.forEach(function (x) {
+      var li = document.createElement('li');
+      var ik = x.status === 'MASUK' ? '🟢' : x.status === 'SUDAH MASUK' ? '🟡' : '🔴';
+      li.textContent = ik + ' ' + x.nama;
+      var k = document.createElement('span'); k.className = 'kecil'; k.textContent = x.sesi + ' · ' + x.jam;
+      li.appendChild(k); ul.appendChild(li);
+    });
+    if (manual) $('tokenManual').value = '';
+  }
+
+  var timerOverlay = null;
+  function tampilOverlay(warna, ikon, status, nama, detail, ms) {
+    var o = $('overlay');
+    o.style.background = warna; o.innerHTML = '';
+    [['ikon', ikon], ['status', status], ['nama', nama], ['detail', detail]].forEach(function (p) {
+      var d = document.createElement('div'); d.className = p[0]; d.textContent = p[1]; o.appendChild(d);
+    });
+    if (ms) { var t = document.createElement('div'); t.className = 'tutup'; t.textContent = 'Ketuk untuk tutup'; o.appendChild(t); }
+    o.classList.remove('sembunyi');
+    clearTimeout(timerOverlay);
+    if (ms) timerOverlay = setTimeout(tutupOverlay, ms);
+  }
+  function tutupOverlay() { if (!sibuk) $('overlay').classList.add('sembunyi'); }
+  $('overlay').onclick = tutupOverlay;
+
+  /* ---------- Bunyi & getar ---------- */
+  function siapkanAudio() {
+    try { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) {}
+  }
+  function nada(f, mulai, durasi) {
+    var o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = f; o.type = 'square'; g.gain.value = 0.08;
+    o.connect(g); g.connect(audio.destination);
+    o.start(audio.currentTime + mulai); o.stop(audio.currentTime + mulai + durasi);
+  }
+  function bunyi(jenis) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(jenis === 'hijau' ? 120 : jenis === 'kuning' ? [100, 80, 100] : [400]);
+      if (!audio) return;
+      if (jenis === 'hijau') nada(1320, 0, 0.12);
+      else if (jenis === 'kuning') { nada(880, 0, 0.1); nada(880, 0.18, 0.1); }
+      else nada(220, 0, 0.5);
+    } catch (e) {}
+  }
+})();
+</script>
+</body>
+</html>
