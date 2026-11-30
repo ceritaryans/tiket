@@ -379,11 +379,11 @@ function daftar_(req) {
   var tambahan = validasiTambahan_(req.tambahan, bacaForm_());
   if (!tambahan.ok) return tambahan;
 
-  // Rate-limit ringan
+  // Rate-limit ringan (40 per nomor WA / 10 menit: cukup untuk rombongan sekolah)
   var cache = CacheService.getScriptCache();
   var kWa = 'rl_wa_' + wa, kAll = 'rl_all';
   var nWa = Number(cache.get(kWa) || 0), nAll = Number(cache.get(kAll) || 0);
-  if (nWa >= 15 || nAll >= 120) return { ok: false, pesan: 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.' };
+  if (nWa >= 40 || nAll >= 120) return { ok: false, pesan: 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.' };
   cache.put(kWa, String(nWa + 1), 600);
   cache.put(kAll, String(nAll + 1), 60);
 
