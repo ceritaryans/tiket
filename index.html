@@ -18,6 +18,7 @@
   <input id="nama" type="text" maxlength="80" autocomplete="name" required>
   <label for="wa">Nomor WhatsApp</label>
   <input id="wa" type="tel" inputmode="tel" placeholder="0812xxxxxxx" autocomplete="tel" required>
+  <div id="kolomTambahan"></div><!-- diisi dari tab FORM di Sheet (aktif = Y) -->
   <label class="cek"><input id="setuju" type="checkbox"> <span id="teksSetuju">Data dipakai KFK untuk pendataan penonton.</span></label>
   <button id="kirim" type="submit">Dapatkan tiket</button>
   <div id="galat" class="galat"></div>
@@ -48,6 +49,7 @@
     if (r.mode !== 'LIVE') $('bannerUji').classList.remove('sembunyi');
     if (r.nama_event) { $('judul').textContent = 'Daftar · ' + r.nama_event; document.title = 'Daftar · ' + r.nama_event; }
     if (r.teks_persetujuan) $('teksSetuju').textContent = r.teks_persetujuan;
+    buatKolomTambahan(r.form || []);
   }).catch(function (e) { $('galat').textContent = 'Tidak bisa menghubungi server: ' + e.message; });
 
   $('form').addEventListener('submit', function (ev) {
@@ -56,15 +58,45 @@
     $('galat').textContent = '';
     if (!nama) return $('galat').textContent = 'Nama wajib diisi.';
     if (wa.replace(/\D/g, '').length < 10) return $('galat').textContent = 'Nomor WA belum lengkap.';
+    var tambahan = {}, kurang = null;
+    (info.form || []).forEach(function (f) {
+      var el = $('f_' + f.kunci), v = el ? el.value.trim() : '';
+      tambahan[f.kunci] = v;
+      if (f.wajib && !v && !kurang) kurang = f.label;
+    });
+    if (kurang) return $('galat').textContent = kurang + ' wajib diisi.';
     if (!$('setuju').checked) return $('galat').textContent = 'Centang persetujuan dulu.';
     $('kirim').disabled = true; $('kirim').textContent = 'Memproses…';
-    api({ aksi: 'daftar', nama: nama, wa: wa, setuju: true }).then(function (r) {
+    api({ aksi: 'daftar', nama: nama, wa: wa, setuju: true, tambahan: tambahan }).then(function (r) {
       if (!r.ok) throw new Error(r.pesan || 'Gagal mendaftar.');
       tampilTiket(r);
     }).catch(function (e) {
       $('galat').textContent = e.message;
     }).then(function () { $('kirim').disabled = false; $('kirim').textContent = 'Dapatkan tiket'; });
   });
+
+  function buatKolomTambahan(form) {
+    var wadah = $('kolomTambahan'); wadah.innerHTML = '';
+    form.forEach(function (f) {
+      var id = 'f_' + f.kunci;
+      var lab = document.createElement('label');
+      lab.htmlFor = id; lab.textContent = f.label + (f.wajib ? '' : ' (opsional)');
+      var el;
+      if (f.tipe === 'pilihan') {
+        el = document.createElement('select');
+        var kosong = document.createElement('option'); kosong.value = ''; kosong.textContent = '— pilih —'; el.appendChild(kosong);
+        (f.pilihan || []).forEach(function (p) { var o = document.createElement('option'); o.value = p; o.textContent = p; el.appendChild(o); });
+      } else {
+        el = document.createElement('input');
+        el.type = f.tipe === 'email' ? 'email' : 'text';
+        if (f.tipe === 'angka') el.inputMode = 'numeric';
+        if (f.tipe === 'email') el.autocomplete = 'email';
+        el.maxLength = 100;
+      }
+      el.id = id;
+      wadah.appendChild(lab); wadah.appendChild(el);
+    });
+  }
 
   function tampilTiket(r) {
     $('statusDaftar').textContent = r.baru ? '✅ Pendaftaran berhasil' : 'ℹ️ Kamu sudah terdaftar — ini tiketmu yang sama.';

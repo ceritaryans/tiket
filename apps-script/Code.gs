@@ -10,10 +10,13 @@
 
 var TZ = 'Asia/Makassar';
 var TAB = {
-  PENGATURAN: 'PENGATURAN', SESI: 'SESI', PESERTA: 'PESERTA', SCAN: 'SCAN', ARSIP: 'ARSIP_UJI'
+  PENGATURAN: 'PENGATURAN', SESI: 'SESI', PESERTA: 'PESERTA', SCAN: 'SCAN', ARSIP: 'ARSIP_UJI',
+  FORM: 'FORM', RINGKASAN: 'RINGKASAN', KEHADIRAN: 'KEHADIRAN', PER_SESI: 'PER_SESI'
 };
+var URUTAN_TAB = ['RINGKASAN', 'KEHADIRAN', 'PER_SESI', 'PESERTA', 'SCAN', 'SESI', 'FORM', 'PENGATURAN', 'ARSIP_UJI'];
 var KOLOM = {
   PENGATURAN: ['kunci', 'nilai', 'keterangan'],
+  FORM: ['kunci', 'label', 'tipe', 'wajib', 'pilihan', 'aktif', 'catatan'],
   SESI: ['kode', 'nama', 'tanggal', 'jam_mulai', 'jam_selesai', 'kuota'],
   PESERTA: ['id', 'token', 'nama', 'nama_normal', 'wa_normal', 'wa_masked', 'waktu_daftar', 'cara_daftar', 'persetujuan', 'mode'],
   SCAN: ['waktu', 'scan_id', 'token', 'id_peserta', 'nama', 'sesi_dipilih', 'sesi_menurut_jadwal', 'cocok', 'status', 'perangkat', 'mode'],
@@ -29,6 +32,7 @@ function onOpen() {
     .addItem('Isi data contoh', 'isiDataContoh')
     .addItem('Reset sandbox (pindah data UJI ke ARSIP_UJI)', 'resetSandbox')
     .addSeparator()
+    .addItem('Perbarui laporan (RINGKASAN, KEHADIRAN, PER_SESI)', 'perbaruiLaporan')
     .addItem('Lihat PIN petugas', 'lihatPin')
     .addToUi();
 }
@@ -82,16 +86,48 @@ function setup() {
   var arsip = siapkanTab_(ss, TAB.ARSIP, KOLOM.ARSIP);
   arsip.getRange('A:A').setNumberFormat('yyyy-mm-dd hh:mm:ss');
 
+  // Tab FORM: kolom tambahan form daftar (email, komunitas, dll.) — diatur dari Sheet, tanpa ubah kode.
+  var form = siapkanTab_(ss, TAB.FORM, KOLOM.FORM);
+  form.getRange('A:G').setNumberFormat('@');
+  if (form.getLastRow() < 2) {
+    form.getRange(2, 1, 5, 7).setValues([
+      ['email', 'Email', 'email', 'T', '', 'T', 'Contoh. Ubah aktif → Y untuk menampilkan.'],
+      ['komunitas', 'Asal komunitas / instansi', 'teks', 'T', '', 'T', ''],
+      ['domisili', 'Domisili', 'pilihan', 'T', 'Kota Kupang, Kabupaten Kupang, Luar Kupang', 'T', ''],
+      ['umur', 'Rentang umur', 'pilihan', 'T', '< 18, 18–24, 25–34, 35+', 'T', ''],
+      ['tahu_dari', 'Tahu acara ini dari', 'pilihan', 'T', 'Instagram, WhatsApp, Teman, Poster, Lainnya', 'T', '']
+    ]);
+    form.getRange('A1').setNote(
+      'Kolom tambahan form daftar.\n' +
+      '• aktif = Y → tampil di halaman daftar (langsung, tanpa deploy).\n' +
+      '• wajib = Y → harus diisi.\n' +
+      '• tipe: teks / email / angka / pilihan (isi kolom "pilihan", dipisah koma).\n' +
+      '• kunci = nama kolom di tab PESERTA. Huruf kecil tanpa spasi; JANGAN diubah setelah ada pendaftar.\n' +
+      '• Tambah baris baru untuk kolom baru. Kunci terlarang: nama, wa, dan nama kolom PESERTA bawaan.\n' +
+      '• Kunci sebelum link daftar disebar: pendaftar lama tidak punya data kolom baru.');
+  }
+  var dv = SpreadsheetApp.newDataValidation();
+  form.getRange('C2:C100').setDataValidation(dv.requireValueInList(['teks', 'email', 'angka', 'pilihan'], true).build());
+  form.getRange('D2:D100').setDataValidation(dv.requireValueInList(['Y', 'T'], true).build());
+  form.getRange('F2:F100').setDataValidation(dv.requireValueInList(['Y', 'T'], true).build());
+  form.autoResizeColumns(1, 7);
+
   // Hapus tab bawaan kosong (Sheet1 / Lembar1)
   var milikKita = Object.keys(TAB).map(function (k) { return TAB[k]; });
   ss.getSheets().forEach(function (sh) {
     if (milikKita.indexOf(sh.getName()) < 0 && sh.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(sh);
   });
-  ss.setActiveSheet(pengaturan);
+
+  perbaruiLaporan_();
+  URUTAN_TAB.forEach(function (n, i) {
+    var sh = ss.getSheetByName(n);
+    if (sh) { ss.setActiveSheet(sh); ss.moveActiveSheet(i + 1); }
+  });
+  ss.setActiveSheet(ss.getSheetByName(TAB.RINGKASAN));
 
   var p = bacaPengaturan_();
-  tampilkan_('Setup selesai ✅\n\nTab dibuat: PENGATURAN, SESI, PESERTA, SCAN, ARSIP_UJI.\nMODE: ' + p.MODE +
-    '\nPIN petugas: ' + p.PIN_PETUGAS + '\n\nLangkah berikut: Deploy → New deployment → Web app.');
+  tampilkan_('Setup selesai ✅\n\nTab: ' + URUTAN_TAB.join(', ') + '.\nMODE: ' + p.MODE +
+    '\nPIN petugas: ' + p.PIN_PETUGAS + '\n\nKalau Web App sudah pernah di-deploy: Manage deployments → Edit → New version.');
 }
 
 function siapkanTab_(ss, nama, kolom) {
@@ -218,8 +254,72 @@ function info_() {
     mode: p.MODE || 'UJI',
     teks_persetujuan: p.TEKS_PERSETUJUAN || '',
     buka_pintu_menit: Number(p.BUKA_PINTU_MENIT) || 30,
-    sesi: bacaSesi_()
+    sesi: bacaSesi_(),
+    form: bacaForm_().map(function (f) {
+      return { kunci: f.kunci, label: f.label, tipe: f.tipe, wajib: f.wajib, pilihan: f.pilihan };
+    })
   };
+}
+
+/* ---------- KOLOM TAMBAHAN (tab FORM) ---------- */
+
+var KUNCI_TERLARANG = ['nama', 'wa'].concat(KOLOM.PESERTA);
+
+/** Kolom form yang aktif (aktif = Y) dari tab FORM. */
+function bacaForm_() {
+  var sh = sheet_(TAB.FORM);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 6).getDisplayValues()
+    .map(function (r) {
+      return {
+        kunci: String(r[0]).trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 30),
+        label: String(r[1]).trim() || String(r[0]).trim(),
+        tipe: ['teks', 'email', 'angka', 'pilihan'].indexOf(String(r[2]).trim()) >= 0 ? String(r[2]).trim() : 'teks',
+        wajib: String(r[3]).trim().toUpperCase() === 'Y',
+        pilihan: String(r[4]).split(',').map(function (x) { return x.trim(); }).filter(String),
+        aktif: String(r[5]).trim().toUpperCase() === 'Y'
+      };
+    })
+    .filter(function (f) { return f.aktif && f.kunci && KUNCI_TERLARANG.indexOf(f.kunci) < 0; });
+}
+
+/** Validasi isian kolom tambahan. Hasil: {ok, nilai:{kunci:isi}} atau {ok:false, pesan}. */
+function validasiTambahan_(masukan, form) {
+  masukan = (masukan && typeof masukan === 'object') ? masukan : {};
+  var nilai = {};
+  for (var i = 0; i < form.length; i++) {
+    var f = form[i], v = String(masukan[f.kunci] == null ? '' : masukan[f.kunci]).replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (!v) { if (f.wajib) return { ok: false, pesan: f.label + ' wajib diisi.' }; nilai[f.kunci] = ''; continue; }
+    if (f.tipe === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return { ok: false, pesan: f.label + ' tidak valid.' };
+    if (f.tipe === 'angka' && !/^\d{1,9}$/.test(v)) return { ok: false, pesan: f.label + ' harus angka.' };
+    if (f.tipe === 'pilihan' && f.pilihan.length && f.pilihan.indexOf(v) < 0) return { ok: false, pesan: 'Pilihan ' + f.label + ' tidak dikenal.' };
+    nilai[f.kunci] = f.tipe === 'email' ? v.toLowerCase() : v;
+  }
+  return { ok: true, nilai: nilai };
+}
+
+/** Pastikan tab PESERTA punya kolom untuk tiap kunci; kembalikan daftar judul kolom terbaru. */
+function pastikanKolomPeserta_(kunciList) {
+  var sh = sheet_(TAB.PESERTA);
+  var judul = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), KOLOM.PESERTA.length)).getValues()[0].map(String);
+  kunciList.forEach(function (k) {
+    if (judul.indexOf(k) >= 0) return;
+    var c = judul.length + 1;
+    if (c > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), c - sh.getMaxColumns());
+    sh.getRange(1, c).setValue(k).setFontWeight('bold').setBackground('#374151').setFontColor('#ffffff');
+    sh.getRange(1, c, sh.getMaxRows(), 1).setNumberFormat('@');
+    judul.push(k);
+  });
+  return judul;
+}
+
+/** Cegah formula injection: teks yang diawali = + - @ disimpan sebagai teks. */
+function aman_(v) { v = String(v == null ? '' : v); return /^[=+\-@]/.test(v) ? "'" + v : v; }
+
+function huruf_(n) {
+  var s = '';
+  while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
 }
 
 /* ---------- PIN ---------- */
@@ -242,6 +342,8 @@ function daftar_(req) {
   if (!nama) return { ok: false, pesan: 'Nama wajib diisi.' };
   if (!wa) return { ok: false, pesan: 'Nomor WA tidak valid (10–15 digit, contoh 0812xxxxxxx).' };
   if (req.setuju !== true) return { ok: false, pesan: 'Centang persetujuan dulu.' };
+  var tambahan = validasiTambahan_(req.tambahan, bacaForm_());
+  if (!tambahan.ok) return tambahan;
 
   // Rate-limit ringan
   var cache = CacheService.getScriptCache();
@@ -251,10 +353,11 @@ function daftar_(req) {
   cache.put(kWa, String(nWa + 1), 600);
   cache.put(kAll, String(nAll + 1), 60);
 
-  return denganKunci_(function () { return simpanPeserta_(nama, wa, null); });
+  return denganKunci_(function () { return simpanPeserta_(nama, wa, null, tambahan.nilai); });
 }
 
-function simpanPeserta_(nama, wa, caraPaksa) {
+function simpanPeserta_(nama, wa, caraPaksa, tambahan) {
+  tambahan = tambahan || {};
   var p = bacaPengaturan_();
   var mode = p.MODE || 'UJI';
   var sh = sheet_(TAB.PESERTA);
@@ -278,7 +381,15 @@ function simpanPeserta_(nama, wa, caraPaksa) {
   var cara = caraPaksa || (hariEvent.indexOf(hariIni) >= 0 ? 'di tempat' : 'pra-acara');
   var id = 'P' + ('0000' + (data.length + 1)).slice(-4);
 
-  sh.appendRow([id, token, nama, nn, wa, maskWa_(wa), now, cara, 'Y', mode]);
+  var kunciTambahan = Object.keys(tambahan);
+  var judul = kunciTambahan.length ? pastikanKolomPeserta_(kunciTambahan) : KOLOM.PESERTA;
+  var baris = [id, token, aman_(nama), nn, wa, maskWa_(wa), now, cara, 'Y', mode];
+  kunciTambahan.forEach(function (k) {
+    var c = judul.indexOf(k);
+    while (baris.length < c) baris.push('');
+    baris[c] = aman_(tambahan[k]);
+  });
+  sh.appendRow(baris);
   return { ok: true, baru: true, token: token, nama: nama, nama_event: p.NAMA_EVENT, mode: mode };
 }
 
@@ -339,8 +450,8 @@ function catatScan_(token, sesiDipilih, scanId, perangkat, now) {
   }
 
   var cocok = sesiDipilih === sesiJadwal ? 'Y' : 'T';
-  shS.appendRow([now, scanId, token, peserta ? peserta.id : '', peserta ? peserta.nama : '',
-    sesiDipilih, sesiJadwal, cocok, status, perangkat, mode]);
+  shS.appendRow([now, scanId, aman_(token), peserta ? peserta.id : '', aman_(peserta ? peserta.nama : ''),
+    sesiDipilih, sesiJadwal, cocok, status, aman_(perangkat), mode]);
 
   return {
     ok: true, status: status, token: token, nama: peserta ? peserta.nama : '',
@@ -362,8 +473,22 @@ function isiDataContoh() {
     ['Sinta Tefa', '081234560007'], ['Rudi Haning', '081234560008'], ['Anastasia Kase', '081234560008'], // satu WA, dua orang
     ['Petrus Benu', '081234560010']
   ];
+  var form = bacaForm_();
+  var komunitasContoh = ['KFK', 'Undana', 'Komunitas Lensa Timur', 'SMA N 1 Kupang', 'Umum'];
+  function isianContoh(i) {
+    var t = {};
+    form.forEach(function (f) {
+      if (f.tipe === 'pilihan' && f.pilihan.length) t[f.kunci] = f.pilihan[(i * 7 + f.kunci.length) % f.pilihan.length];
+      else if (f.tipe === 'email') t[f.kunci] = 'contoh' + (i + 1) + '@contoh.id';
+      else if (f.tipe === 'angka') t[f.kunci] = String(17 + (i * 3) % 20);
+      else t[f.kunci] = komunitasContoh[i % komunitasContoh.length];
+    });
+    return t;
+  }
   var hasil = denganKunci_(function () {
-    var token = orang.map(function (o) { return simpanPeserta_(rapikanNama_('Contoh ' + o[0]), normalWa_(o[1]), 'pra-acara').token; });
+    var token = orang.map(function (o, i) {
+      return simpanPeserta_(rapikanNama_('Contoh ' + o[0]), normalWa_(o[1]), 'pra-acara', isianContoh(i)).token;
+    });
     var now = new Date(), s1 = sesi[0].kode, s2 = sesi[1].kode;
     for (var i = 0; i < 6; i++) catatScan_(token[i], s1, 'contoh-' + Utilities.getUuid(), 'contoh', now);
     catatScan_(token[0], s1, 'contoh-' + Utilities.getUuid(), 'contoh', now);          // SUDAH MASUK
@@ -372,6 +497,7 @@ function isiDataContoh() {
     catatScan_('KFK-ZZZZZZ', s2, 'contoh-' + Utilities.getUuid(), 'contoh', now);       // TIDAK DIKENAL
     return { ok: true };
   });
+  if (hasil.ok) perbaruiLaporan_();
   tampilkan_(hasil.ok ? 'Data contoh terisi: 10 peserta + 10 scan (mode UJI).' : hasil.pesan);
 }
 
@@ -386,25 +512,173 @@ function resetSandbox() {
   }
   var hasil = denganKunci_(function () {
     var arsip = sheet_(TAB.ARSIP), now = new Date(), total = 0;
+    var teks = function (r) { return r.map(function (v) { return typeof v === 'string' ? aman_(v) : v; }); };
     [[TAB.PESERTA, KOLOM.PESERTA.length, 9], [TAB.SCAN, KOLOM.SCAN.length, 10]].forEach(function (cfg) {
       var sh = sheet_(cfg[0]);
       if (sh.getLastRow() < 2) return;
-      var rng = sh.getRange(2, 1, sh.getLastRow() - 1, cfg[1]);
+      var lebar = Math.max(cfg[1], sh.getLastColumn()); // ikut kolom tambahan (email, komunitas, …)
+      var rng = sh.getRange(2, 1, sh.getLastRow() - 1, lebar);
       var data = rng.getValues();
       var uji = data.filter(function (r) { return String(r[cfg[2]]) === 'UJI'; });
       var sisa = data.filter(function (r) { return String(r[cfg[2]]) !== 'UJI'; });
       if (!uji.length) return;
-      var baris = uji.map(function (r) {
-        var row = [now, cfg[0]].concat(r);
-        while (row.length < KOLOM.ARSIP.length) row.push('');
-        return row;
-      });
-      arsip.getRange(arsip.getLastRow() + 1, 1, baris.length, KOLOM.ARSIP.length).setValues(baris);
+      var judulAsal = sh.getRange(1, 1, 1, lebar).getValues()[0];
+      var w = Math.max(KOLOM.ARSIP.length, lebar + 2);
+      if (w > arsip.getMaxColumns()) arsip.insertColumnsAfter(arsip.getMaxColumns(), w - arsip.getMaxColumns());
+      var baris = [[now, cfg[0] + ' (judul kolom)'].concat(judulAsal)].concat(uji.map(function (r) { return [now, cfg[0]].concat(teks(r)); }));
+      baris = baris.map(function (row) { while (row.length < w) row.push(''); return row; });
+      arsip.getRange(arsip.getLastRow() + 1, 1, baris.length, w).setValues(baris);
       rng.clearContent();
-      if (sisa.length) sh.getRange(2, 1, sisa.length, cfg[1]).setValues(sisa);
+      if (sisa.length) sh.getRange(2, 1, sisa.length, lebar).setValues(sisa.map(teks));
       total += uji.length;
     });
     return { ok: true, total: total };
   });
   tampilkan_(hasil.ok ? 'Reset selesai: ' + hasil.total + ' baris UJI dipindah ke ARSIP_UJI.' : hasil.pesan);
+}
+
+/* ===================== LAPORAN ===================== */
+// Semua angka di tab laporan = RUMUS (live). Script hanya menulis rumusnya.
+// Jalankan ulang (menu "Perbarui laporan") kalau tab SESI atau FORM diubah.
+
+function perbaruiLaporan() {
+  perbaruiLaporan_();
+  tampilkan_('Laporan diperbarui: RINGKASAN, KEHADIRAN, PER_SESI.');
+}
+
+function perbaruiLaporan_() {
+  var ss = SpreadsheetApp.getActive();
+  var MODE = 'RINGKASAN!$B$2';
+  var sesi = bacaSesi_();
+
+  /* ---------- RINGKASAN ---------- */
+  var R = ss.getSheetByName(TAB.RINGKASAN) || ss.insertSheet(TAB.RINGKASAN);
+  R.clear(); R.clearNotes();
+  var tulis = function (a1, v) { var c = R.getRange(a1); if (String(v).charAt(0) === '=') c.setFormula(v); else c.setValue(v); return c; };
+  var judul = function (a1, t) { tulis(a1, t).setFontWeight('bold').setFontColor('#ffffff').setBackground('#1f2937'); };
+
+  tulis('A1', '="Ringkasan · "&IFERROR(VLOOKUP("NAMA_EVENT",PENGATURAN!A:B,2,FALSE),"")').setFontSize(16).setFontWeight('bold');
+  tulis('A2', 'Mode data yang dihitung');
+  tulis('B2', '=IFERROR(VLOOKUP("MODE",PENGATURAN!A:B,2,FALSE),"UJI")').setFontWeight('bold');
+  tulis('A3', 'Terisi otomatis dari PESERTA & SCAN. Jangan diketik manual. Kalau SESI/FORM diubah: menu Ticketing → Perbarui laporan.')
+    .setFontStyle('italic').setFontColor('#6b7280');
+
+  judul('A5', 'PENDAFTARAN'); judul('B5', '');
+  var P = [
+    ['Total pendaftar', '=COUNTIFS(PESERTA!J2:J,' + MODE + ')'],
+    ['• pra-acara', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"pra-acara")'],
+    ['• di tempat', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"di tempat")'],
+    ['• lewat petugas', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"petugas")'],
+    ['Nomor WA unik', '=IFERROR(COUNTUNIQUE(FILTER(PESERTA!E2:E,PESERTA!J2:J=' + MODE + ')),0)']
+  ];
+  R.getRange(6, 1, P.length, 1).setValues(P.map(function (r) { return [r[0]]; }));
+  R.getRange(6, 2, P.length, 1).setFormulas(P.map(function (r) { return [r[1]]; }));
+
+  judul('A12', 'KEHADIRAN'); judul('B12', '');
+  var K = [
+    ['Hadir (orang unik, semua hari)', '=IFERROR(COUNTUNIQUE(FILTER(SCAN!C2:C,SCAN!K2:K=' + MODE + ',SCAN!I2:I="MASUK")),0)'],
+    ['Belum hadir / no-show', '=MAX(0,B6-B13)'],
+    ['% hadir', '=IF(B6=0,"",B13/B6)'],
+    ['Total scan', '=COUNTIFS(SCAN!K2:K,' + MODE + ')'],
+    ['🟢 MASUK', '=COUNTIFS(SCAN!K2:K,' + MODE + ',SCAN!I2:I,"MASUK")'],
+    ['🟡 SUDAH MASUK', '=COUNTIFS(SCAN!K2:K,' + MODE + ',SCAN!I2:I,"SUDAH MASUK")'],
+    ['🔴 TIDAK DIKENAL', '=COUNTIFS(SCAN!K2:K,' + MODE + ',SCAN!I2:I,"TIDAK DIKENAL")'],
+    ['Sesi pilihan petugas ≠ jadwal', '=COUNTIFS(SCAN!K2:K,' + MODE + ',SCAN!H2:H,"T")']
+  ];
+  R.getRange(13, 1, K.length, 1).setValues(K.map(function (r) { return [r[0]]; }));
+  R.getRange(13, 2, K.length, 1).setFormulas(K.map(function (r) { return [r[1]]; }));
+  R.getRange('B15').setNumberFormat('0%');
+
+  // Per sesi (dinamis dari tab SESI, maks 17 sesi)
+  judul('A22', 'PER SESI (kedatangan = scan 🟢 pertama di sesi itu)');
+  R.getRange('A23:I23').setValues([['kode', 'nama sesi', 'tanggal', 'jam mulai', '🟢 kedatangan', '🟡 sudah masuk', '≠ jadwal', 'kuota', '% kuota']])
+    .setFontWeight('bold').setBackground('#e5e7eb');
+  var rg = 'A24:A40';
+  tulis('A24', '=IFERROR(FILTER(SESI!A2:D,SESI!A2:A<>""),"")');
+  tulis('E24', '=ARRAYFORMULA(IF(' + rg + '="","",COUNTIFS(SCAN!F2:F,' + rg + ',SCAN!I2:I,"MASUK",SCAN!K2:K,' + MODE + ')))');
+  tulis('F24', '=ARRAYFORMULA(IF(' + rg + '="","",COUNTIFS(SCAN!F2:F,' + rg + ',SCAN!I2:I,"SUDAH MASUK",SCAN!K2:K,' + MODE + ')))');
+  tulis('G24', '=ARRAYFORMULA(IF(' + rg + '="","",COUNTIFS(SCAN!F2:F,' + rg + ',SCAN!H2:H,"T",SCAN!K2:K,' + MODE + ')))');
+  tulis('H24', '=ARRAYFORMULA(IF(' + rg + '="","",IFERROR(VLOOKUP(' + rg + ',SESI!A2:F,6,FALSE),"")))');
+  tulis('I24', '=ARRAYFORMULA(IF((' + rg + '="")+(H24:H40=""),"",IFERROR(E24:E40/VALUE(H24:H40),"")))');
+  R.getRange('I24:I40').setNumberFormat('0%');
+
+  // Per hari (orang unik), menurut tanggal sesi yang dipilih petugas
+  judul('A42', 'HADIR UNIK PER HARI'); judul('B42', '');
+  R.getRange('A43:B43').setValues([['tanggal', 'orang unik']]).setFontWeight('bold').setBackground('#e5e7eb');
+  tulis('A44', '=IFERROR(UNIQUE(FILTER(SESI!C2:C,SESI!C2:C<>"")),"")');
+  for (var d = 44; d <= 50; d++) {
+    tulis('B' + d, '=IF(A' + d + '="","",IFERROR(COUNTUNIQUE(FILTER(SCAN!C$2:C,SCAN!K$2:K=' + MODE +
+      ',SCAN!I$2:I="MASUK",IFERROR(VLOOKUP(SCAN!F$2:F,SESI!$A$2:$C,3,FALSE),"")=A' + d + ')),0))');
+  }
+
+  judul('D42', 'PENDAFTARAN PER TANGGAL'); judul('E42', '');
+  tulis('D43', '=IFERROR(QUERY(PESERTA!A1:J,"select toDate(G), count(A) where J = \'"&' + MODE +
+    '&"\' group by toDate(G) order by toDate(G) label toDate(G) \'tanggal daftar\', count(A) \'pendaftar\'",1),"belum ada data")');
+  R.getRange('D44:D200').setNumberFormat('yyyy-mm-dd');
+
+  judul('G42', 'KEDATANGAN PER JAM'); judul('H42', ''); judul('I42', '');
+  tulis('G43', '=IFERROR(QUERY(SCAN!A1:K,"select toDate(A), hour(A), count(C) where I = \'MASUK\' and K = \'"&' + MODE +
+    '&"\' group by toDate(A), hour(A) order by toDate(A), hour(A) label toDate(A) \'tanggal\', hour(A) \'jam\', count(C) \'masuk\'",1),"belum ada data")');
+  R.getRange('G44:G200').setNumberFormat('yyyy-mm-dd');
+
+  // Rincian kolom tambahan (tab FORM yang aktif, selain email)
+  var form = bacaForm_().filter(function (f) { return f.tipe !== 'email'; });
+  if (form.length) {
+    var judulPeserta = pastikanKolomPeserta_(form.map(function (f) { return f.kunci; }));
+    var akhir = huruf_(judulPeserta.length);
+    form.forEach(function (f, i) {
+      var col = 11 + i * 3, h = huruf_(judulPeserta.indexOf(f.kunci) + 1);
+      R.getRange(5, col, 1, 2).setValues([['RINCIAN: ' + f.label, '']]).setFontWeight('bold').setFontColor('#ffffff').setBackground('#1f2937');
+      R.getRange(6, col).setFormula('=IFERROR(QUERY(PESERTA!A1:' + akhir + ',"select ' + h + ', count(A) where J = \'"&' + MODE +
+        '&"\' and ' + h + ' is not null and ' + h + ' <> \'\' group by ' + h + ' order by count(A) desc label count(A) \'jumlah\'",1),"belum ada data")');
+    });
+  }
+  R.setColumnWidth(1, 260); R.setColumnWidth(2, 220);
+  R.setFrozenRows(2);
+
+  /* ---------- KEHADIRAN (matriks peserta × sesi) ---------- */
+  var H = ss.getSheetByName(TAB.KEHADIRAN) || ss.insertSheet(TAB.KEHADIRAN);
+  H.clear();
+  H.getRange('A1').setValue('Kehadiran per peserta × sesi (✓ = tercatat 🟢 MASUK di sesi itu). Terisi otomatis. Kalau SESI diubah: Ticketing → Perbarui laporan.')
+    .setFontStyle('italic').setFontColor('#6b7280');
+  var kolomSesi = sesi.map(function (s) { return s.kode; });
+  var head = ['id', 'nama', 'wa (tersamar)', 'token'].concat(kolomSesi).concat(['jumlah sesi']);
+  if (head.length > H.getMaxColumns()) H.insertColumnsAfter(H.getMaxColumns(), head.length - H.getMaxColumns());
+  H.getRange(3, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#1f2937').setFontColor('#ffffff');
+  if (sesi.length) {
+    H.getRange(2, 5, 1, sesi.length).setValues([sesi.map(function (s) { return s.nama; })]).setFontColor('#6b7280').setWrap(true);
+  }
+  H.getRange('A4').setFormula('=IFERROR(SORT(FILTER({PESERTA!A2:A,PESERTA!C2:C,PESERTA!F2:F,PESERTA!B2:B},PESERTA!J2:J=' + MODE + '),2,TRUE),"")');
+  var cek = [];
+  kolomSesi.forEach(function (k, i) {
+    var c = huruf_(5 + i);
+    H.getRange(c + '4').setFormula('=ARRAYFORMULA(IF($D$4:$D="","",IF(COUNTIFS(SCAN!$C$2:$C,$D$4:$D,SCAN!$F$2:$F,"' + k +
+      '",SCAN!$I$2:$I,"MASUK",SCAN!$K$2:$K,' + MODE + ')>0,"✓","")))');
+    cek.push('(' + c + '4:' + c + '="✓")');
+  });
+  if (cek.length) {
+    H.getRange(huruf_(5 + kolomSesi.length) + '4').setFormula('=ARRAYFORMULA(IF($D$4:$D="","",' + cek.join('+') + '))');
+    H.getRange(4, 5, H.getMaxRows() - 3, kolomSesi.length).setHorizontalAlignment('center').setFontColor('#15803d').setFontWeight('bold');
+  }
+  H.setFrozenRows(3); H.setFrozenColumns(2);
+
+  /* ---------- PER_SESI (daftar hadir satu sesi, pilih dari dropdown) ---------- */
+  var S = ss.getSheetByName(TAB.PER_SESI) || ss.insertSheet(TAB.PER_SESI);
+  var pilihanLama = S.getRange('B1').getDisplayValue();
+  S.clear(); S.getRange('B1').clearDataValidations();
+  S.getRange('A1').setValue('Pilih sesi ▶').setFontWeight('bold');
+  var b1 = S.getRange('B1');
+  b1.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(ss.getSheetByName(TAB.SESI).getRange('A2:A'), true).build());
+  b1.setValue(kolomSesi.indexOf(pilihanLama) >= 0 ? pilihanLama : (kolomSesi[0] || ''))
+    .setFontWeight('bold').setFontSize(14).setBackground('#fef3c7');
+  S.getRange('C1').setFormula('=IFERROR(VLOOKUP(B1,SESI!A:B,2,FALSE),"")').setFontWeight('bold');
+  S.getRange('A2').setValue('Kedatangan (orang unik)');
+  S.getRange('B2').setFormula('=IFERROR(COUNTUNIQUE(FILTER(SCAN!C2:C,SCAN!F2:F=$B$1,SCAN!I2:I="MASUK",SCAN!K2:K=' + MODE + ')),0)').setFontWeight('bold');
+  S.getRange('A4:F4').setValues([['waktu scan', 'nama', 'token', 'status', 'perangkat', 'id peserta']])
+    .setFontWeight('bold').setBackground('#1f2937').setFontColor('#ffffff');
+  S.getRange('A5').setFormula('=IFERROR(SORT(FILTER({SCAN!A2:A,SCAN!E2:E,SCAN!C2:C,SCAN!I2:I,SCAN!J2:J,SCAN!D2:D},SCAN!F2:F=$B$1,SCAN!K2:K=' + MODE +
+    ',SCAN!I2:I<>"TIDAK DIKENAL"),1,TRUE),"Belum ada scan di sesi ini")');
+  S.getRange('A5:A').setNumberFormat('yyyy-mm-dd hh:mm:ss');
+  S.setFrozenRows(4);
+  S.setColumnWidth(1, 170); S.setColumnWidth(2, 220);
 }
