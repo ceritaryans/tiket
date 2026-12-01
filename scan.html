@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f1115">
 <meta name="robots" content="noindex">
 <title>Scanner Petugas</title>
-<link rel="stylesheet" href="css/tiket.css?v=5">
+<link rel="stylesheet" href="css/tiket.css?v=6">
 <style>
   #sesiAktif { margin: 0 -16px; padding: 14px 16px; text-align: center; color: #fff; }
   #sesiAktif .kode { font-size: 14px; opacity: .85; letter-spacing: 1px; }
@@ -70,7 +70,7 @@
 
   <form id="formCari" class="kartu">
     <label for="qCari" style="margin-top:0">Cari manual (QR hilang / HP mati)</label>
-    <input id="qCari" type="text" autocomplete="off" placeholder="Nama (min 3 huruf) atau 4 angka akhir WA">
+    <input id="qCari" type="text" autocomplete="off" placeholder="Nama, 4 angka akhir WA, atau email">
     <button type="submit" class="sekunder">Cari</button>
     <ul class="riwayat" id="hasilCari"></ul>
   </form>
@@ -82,6 +82,7 @@
       <input id="dpNama" type="text" maxlength="80" autocomplete="off">
       <label for="dpWa">Nomor WA (opsional)</label>
       <input id="dpWa" type="tel" inputmode="tel" autocomplete="off" placeholder="0812xxxxxxx">
+      <label class="cek"><input id="dpGform" type="checkbox"> Mengaku sudah daftar GForm, tapi tidak ketemu di Cari</label>
       <button type="submit" class="sekunder">Daftar + langsung check-in</button>
     </form>
   </details>
@@ -95,15 +96,20 @@
 
 <div id="overlay" class="sembunyi"></div>
 
-<script src="vendor/jsQR.js?v=5"></script>
-<script src="js/config.js?v=5"></script>
-<script src="js/api.js?v=5"></script>
-<script src="js/kamera.js?v=5"></script>
+<script src="vendor/jsQR.js?v=6"></script>
+<script src="js/config.js?v=6"></script>
+<script src="js/api.js?v=6"></script>
+<script src="js/kamera.js?v=6"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var WARNA_SESI = ['#7c3aed', '#0e7490', '#be185d', '#15803d', '#c2410c', '#1d4ed8', '#4d7c0f', '#a16207'];
   var info = null, pin = simpan.get('tiket_pin') || '', sesiKini = '', sibuk = false, terakhir = {}, audio = null, riwayat = [];
+  // Ukur efisiensi: mulai[jalur] = saat petugas pertama mengetik; hasilTerakhir = saat hasil scan terakhir tampil di HP ini.
+  var mulai = {}, hasilTerakhir = 0;
+  [['qCari', 'cari'], ['dpNama', 'daftar'], ['tokenManual', 'ketik']].forEach(function (x) {
+    $(x[0]).addEventListener('input', function () { if (!mulai[x[1]]) mulai[x[1]] = Date.now(); });
+  });
   var perangkat = simpan.get('tiket_perangkat');
   if (!perangkat) { perangkat = 'HP-' + Math.random().toString(36).slice(2, 6).toUpperCase(); simpan.set('tiket_perangkat', perangkat); }
   function setPerangkat(n) {
@@ -247,6 +253,9 @@
     sibuk = true;
     tampilOverlay('#374151', '⏳', 'Mengecek…', label, '');
     data.pin = pin; data.sesi = sesiKini; data.perangkat = perangkat;
+    data.jalur = jalur;
+    data.durasi_ms = mulai[jalur] ? now - mulai[jalur] : '';
+    data.jeda_ms = hasilTerakhir ? now - hasilTerakhir : '';
     data.scan_id = perangkat.replace(/\W+/g, '').slice(0, 12) + '-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 6);
     return api(data)
       .then(function (r) {
@@ -255,6 +264,8 @@
           throw new Error(r.pesan || 'Gagal');
         }
         hasilScan(r, jalur);
+        hasilTerakhir = Date.now();
+        if (jalur !== 'kamera') { delete mulai[jalur]; if (jalur === 'daftar') delete mulai.cari; }
         return r;
       })
       .catch(function (e) { bunyi('merah'); tampilOverlay('#7f1d1d', '⚠️', 'GAGAL KIRIM', label, e.message + ' — coba lagi.', 3500); })
@@ -273,12 +284,13 @@
       r.hasil.forEach(function (h) {
         var li = document.createElement('li');
         var t = document.createElement('span');
-        t.textContent = h.nama + ' · ' + h.wa_masked + (h.sudah ? ' · ✓ sudah masuk sesi ini' : '');
+        t.textContent = h.nama + ' · ' + (h.wa_masked !== '-' ? h.wa_masked : (h.email_masked || '-')) +
+          (h.cara === 'gform' ? ' · GForm' : '') + (h.sudah ? ' · ✓ sudah masuk sesi ini' : '');
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'sekunder'; b.textContent = 'Check-in';
         b.style.cssText = 'width:auto;margin:0;padding:8px 12px;font-size:15px';
         b.onclick = function () {
-          if (!confirm('Check-in ' + h.nama + ' (' + h.wa_masked + ') ke sesi ' + sesiKini + '?')) return;
+          if (!confirm('Check-in ' + h.nama + ' (' + (h.wa_masked !== '-' ? h.wa_masked : (h.email_masked || '-')) + ') ke sesi ' + sesiKini + '?')) return;
           prosesToken(h.token, 'cari');
           ul.innerHTML = ''; $('qCari').value = '';
         };
@@ -293,8 +305,8 @@
     var nama = $('dpNama').value.trim(), wa = $('dpWa').value.trim();
     if (!nama) { alert('Nama wajib diisi.'); return; }
     if (!confirm('Daftarkan "' + nama + '" dan langsung check-in ke sesi ' + sesiKini + '?')) return;
-    var p = kirim({ aksi: 'daftarpetugas', nama: nama, wa: wa }, nama, 'daftar');
-    if (p) p.then(function (r) { if (r && r.ok) { $('dpNama').value = ''; $('dpWa').value = ''; $('kotakDaftar').open = false; } });
+    var p = kirim({ aksi: 'daftarpetugas', nama: nama, wa: wa, gform_tidak_ketemu: $('dpGform').checked }, nama, 'daftar');
+    if (p) p.then(function (r) { if (r && r.ok) { $('dpNama').value = ''; $('dpWa').value = ''; $('dpGform').checked = false; $('kotakDaftar').open = false; } });
   });
 
   function hasilScan(r, jalur) {

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f1115">
 <title>Daftar Penonton</title>
-<link rel="stylesheet" href="css/tiket.css?v=5">
+<link rel="stylesheet" href="css/tiket.css?v=6">
 </head>
 <body>
 <div id="bannerUji" class="banner-uji sembunyi">MODE UJI — data percobaan, boleh dicoba sepuasnya</div>
@@ -40,13 +40,16 @@
   </div>
 </section>
 
-<script src="vendor/qrcode.js?v=5"></script>
-<script src="js/config.js?v=5"></script>
-<script src="js/api.js?v=5"></script>
+<script src="vendor/qrcode.js?v=6"></script>
+<script src="js/config.js?v=6"></script>
+<script src="js/api.js?v=6"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var info = { nama_event: '', mode: 'UJI' }, tiketBlob = null, tiketNama = 'tiket.png';
+  // Lama isi form (data perbandingan): dari isian pertama sampai tombol kirim.
+  var mulaiIsi = 0;
+  ['input', 'change'].forEach(function (e) { $('form').addEventListener(e, function () { if (!mulaiIsi) mulaiIsi = Date.now(); }); });
 
   api({ aksi: 'info' }).then(function (r) {
     if (!r || !r.ok) return;
@@ -73,8 +76,9 @@
     if (kurang) return $('galat').textContent = kurang + ' wajib diisi.';
     if (!$('setuju').checked) return $('galat').textContent = 'Centang persetujuan dulu.';
     $('kirim').disabled = true; $('kirim').textContent = 'Memproses…';
-    api({ aksi: 'daftar', nama: nama, wa: wa, setuju: true, tambahan: tambahan }).then(function (r) {
+    api({ aksi: 'daftar', nama: nama, wa: wa, setuju: true, tambahan: tambahan, durasi_isi_ms: mulaiIsi ? Date.now() - mulaiIsi : '' }).then(function (r) {
       if (!r.ok) throw new Error(r.pesan || 'Gagal mendaftar.');
+      mulaiIsi = 0;
       tampilTiket(r);
     }).catch(function (e) {
       $('galat').textContent = e.message;

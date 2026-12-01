@@ -11,15 +11,16 @@
 var TZ = 'Asia/Makassar';
 var TAB = {
   PENGATURAN: 'PENGATURAN', SESI: 'SESI', PESERTA: 'PESERTA', SCAN: 'SCAN', ARSIP: 'ARSIP_UJI',
-  FORM: 'FORM', RINGKASAN: 'RINGKASAN', KEHADIRAN: 'KEHADIRAN', PER_SESI: 'PER_SESI'
+  FORM: 'FORM', RINGKASAN: 'RINGKASAN', KEHADIRAN: 'KEHADIRAN', PER_SESI: 'PER_SESI',
+  PERBANDINGAN: 'PERBANDINGAN', GFORM: 'GFORM'
 };
-var URUTAN_TAB = ['RINGKASAN', 'KEHADIRAN', 'PER_SESI', 'PESERTA', 'SCAN', 'SESI', 'FORM', 'PENGATURAN', 'ARSIP_UJI'];
+var URUTAN_TAB = ['RINGKASAN', 'PERBANDINGAN', 'KEHADIRAN', 'PER_SESI', 'PESERTA', 'SCAN', 'GFORM', 'SESI', 'FORM', 'PENGATURAN', 'ARSIP_UJI'];
 var KOLOM = {
   PENGATURAN: ['kunci', 'nilai', 'keterangan'],
   FORM: ['kunci', 'label', 'tipe', 'wajib', 'pilihan', 'aktif', 'catatan'],
   SESI: ['kode', 'nama', 'tanggal', 'jam_mulai', 'jam_selesai', 'kuota'],
   PESERTA: ['id', 'token', 'nama', 'nama_normal', 'wa_normal', 'wa_masked', 'waktu_daftar', 'cara_daftar', 'persetujuan', 'mode'],
-  SCAN: ['waktu', 'scan_id', 'token', 'id_peserta', 'nama', 'sesi_dipilih', 'sesi_menurut_jadwal', 'cocok', 'status', 'perangkat', 'mode'],
+  SCAN: ['waktu', 'scan_id', 'token', 'id_peserta', 'nama', 'sesi_dipilih', 'sesi_menurut_jadwal', 'cocok', 'status', 'perangkat', 'mode', 'jalur', 'durasi_ms', 'jeda_ms'],
   ARSIP: ['waktu_arsip', 'tab_asal', 'kolom_1', 'kolom_2', 'kolom_3', 'kolom_4', 'kolom_5', 'kolom_6', 'kolom_7', 'kolom_8', 'kolom_9', 'kolom_10', 'kolom_11']
 };
 var ALFABET_TOKEN = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // tanpa 0/O/1/I/L
@@ -32,7 +33,8 @@ function onOpen() {
     .addItem('Isi data contoh', 'isiDataContoh')
     .addItem('Reset sandbox (pindah data UJI ke ARSIP_UJI)', 'resetSandbox')
     .addSeparator()
-    .addItem('Perbarui laporan (RINGKASAN, KEHADIRAN, PER_SESI)', 'perbaruiLaporan')
+    .addItem('Impor dari GForm (tab GFORM → PESERTA)', 'imporGform')
+    .addItem('Perbarui laporan (RINGKASAN, PERBANDINGAN, KEHADIRAN, PER_SESI)', 'perbaruiLaporan')
     .addItem('Lihat PIN petugas', 'lihatPin')
     .addSeparator()
     .addItem('Mulai LIVE (sekali, sebelum link disebar)', 'mulaiLive')
@@ -83,7 +85,8 @@ function setup() {
   peserta.getRange('G:G').setNumberFormat('yyyy-mm-dd hh:mm:ss');
 
   var scan = siapkanTab_(ss, TAB.SCAN, KOLOM.SCAN);
-  scan.getRange('B:K').setNumberFormat('@');
+  scan.getRange('B:L').setNumberFormat('@');
+  scan.getRange('M:N').setNumberFormat('0');
   scan.getRange('A:A').setNumberFormat('yyyy-mm-dd hh:mm:ss');
 
   var arsip = siapkanTab_(ss, TAB.ARSIP, KOLOM.ARSIP);
@@ -114,6 +117,17 @@ function setup() {
   form.getRange('D2:D100').setDataValidation(dv.requireValueInList(['Y', 'T'], true).build());
   form.getRange('F2:F100').setDataValidation(dv.requireValueInList(['Y', 'T'], true).build());
   form.autoResizeColumns(1, 7);
+
+  // Tab GFORM: tempat data respons Google Form (IMPORTRANGE atau tempel). Tidak pernah ditimpa setup.
+  if (!ss.getSheetByName(TAB.GFORM)) {
+    var gf = ss.insertSheet(TAB.GFORM);
+    gf.getRange('A1').setNote(
+      'Data respons Google Form untuk diimpor ke PESERTA.\n' +
+      'Cara 1 (disarankan, ikut update): ketik di A1 =IMPORTRANGE("link Sheet respons GForm";"Form Responses 1!A:Z") lalu klik Allow access.\n' +
+      'Cara 2: buka Sheet respons GForm → pilih semua → copy → tempel di A1 sini.\n' +
+      'Baris 1 = judul kolom asli GForm. Lalu menu Ticketing → Impor dari GForm (boleh diulang; hanya baris baru yang ditambah).\n' +
+      'Kolom dikenali otomatis dari judulnya. Kalau salah tebak: isi PENGATURAN → GFORM_KOLOM_NAMA / GFORM_KOLOM_WA / GFORM_KOLOM_WAKTU dengan judul kolom yang benar.');
+  }
 
   perbaikiMojibake_();
 
@@ -232,6 +246,11 @@ function maskWa_(wa) {
   return lokal.slice(0, 4) + '****' + lokal.slice(-4);
 }
 
+function maskEmail_(e) {
+  var m = String(e || '').match(/^([^@]{0,2})[^@]*(@.+)$/);
+  return m ? m[1] + '***' + m[2] : '';
+}
+
 function rapikanNama_(s) {
   var n = String(s || '').replace(/\s+/g, ' ').trim().replace(/^[=+\-@\s]+/, '').slice(0, 80); // buang awalan formula
   return n.toLowerCase().replace(/(^|\s)(\S)/g, function (m, a, b) { return a + b.toUpperCase(); });
@@ -297,7 +316,13 @@ function info_() {
 
 /* ---------- KOLOM TAMBAHAN (tab FORM) ---------- */
 
-var KUNCI_TERLARANG = ['nama', 'wa'].concat(KOLOM.PESERTA);
+var KOLOM_DURASI_ISI = 'durasi_isi_ms'; // lama isi form daftar (dari isian pertama sampai kirim), diukur di HP peserta
+var KUNCI_TERLARANG = ['nama', 'wa', KOLOM_DURASI_ISI].concat(KOLOM.PESERTA);
+
+/** Penghitung kecil di DocumentProperties (mis. percobaan daftar dobel). */
+function tambahHitung_(k) {
+  try { var pr = PropertiesService.getDocumentProperties(); pr.setProperty(k, String(Number(pr.getProperty(k) || 0) + 1)); } catch (e) {}
+}
 
 /** Kolom form yang aktif (aktif = Y) dari tab FORM. */
 function bacaForm_() {
@@ -341,7 +366,7 @@ function pastikanKolomPeserta_(kunciList) {
     var c = judul.length + 1;
     if (c > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), c - sh.getMaxColumns());
     sh.getRange(1, c).setValue(k).setFontWeight('bold').setBackground('#374151').setFontColor('#ffffff');
-    sh.getRange(1, c, sh.getMaxRows(), 1).setNumberFormat('@');
+    sh.getRange(1, c, sh.getMaxRows(), 1).setNumberFormat(k === KOLOM_DURASI_ISI ? '0' : '@');
     judul.push(k);
   });
   return judul;
@@ -387,10 +412,17 @@ function daftar_(req) {
   cache.put(kWa, String(nWa + 1), 600);
   cache.put(kAll, String(nAll + 1), 60);
 
-  return denganKunci_(function () { return simpanPeserta_(nama, wa, null, tambahan.nilai); });
+  var durasi = angkaUkur_(req.durasi_isi_ms, 3600000);
+  return denganKunci_(function () { return simpanPeserta_(nama, wa, null, tambahan.nilai, durasi); });
 }
 
-function simpanPeserta_(nama, wa, caraPaksa, tambahan) {
+/** Angka ukur dari klien (ms): bilangan bulat 0 < x ≤ maks, selain itu ''. */
+function angkaUkur_(v, maks) {
+  var n = Number(v);
+  return (isFinite(n) && n > 0 && n <= maks) ? Math.round(n) : '';
+}
+
+function simpanPeserta_(nama, wa, caraPaksa, tambahan, durasiIsi) {
   tambahan = tambahan || {};
   var p = bacaPengaturan_();
   var mode = p.MODE || 'UJI';
@@ -401,6 +433,7 @@ function simpanPeserta_(nama, wa, caraPaksa, tambahan) {
   for (var i = 0; i < data.length; i++) {
     var r = data[i];
     if (String(r[4]) === wa && String(r[3]) === nn && String(r[9]) === mode) {
+      tambahHitung_('dobel_' + mode);
       return { ok: true, baru: false, token: r[1], nama: r[2], nama_event: p.NAMA_EVENT, mode: mode };
     }
   }
@@ -416,12 +449,13 @@ function simpanPeserta_(nama, wa, caraPaksa, tambahan) {
   var id = 'P' + ('0000' + (data.length + 1)).slice(-4);
 
   var kunciTambahan = Object.keys(tambahan);
+  if (durasiIsi !== '' && durasiIsi != null) kunciTambahan.push(KOLOM_DURASI_ISI);
   var judul = kunciTambahan.length ? pastikanKolomPeserta_(kunciTambahan) : KOLOM.PESERTA;
   var baris = [id, token, aman_(nama), nn, wa, maskWa_(wa), now, cara, 'Y', mode];
   kunciTambahan.forEach(function (k) {
     var c = judul.indexOf(k);
     while (baris.length < c) baris.push('');
-    baris[c] = aman_(tambahan[k]);
+    baris[c] = k === KOLOM_DURASI_ISI ? durasiIsi : aman_(tambahan[k]);
   });
   sh.appendRow(baris);
   sh.getRange(sh.getLastRow(), 7).setNumberFormat('yyyy-mm-dd hh:mm:ss');
@@ -444,10 +478,17 @@ function scan_(req) {
   }
 
   var hasil = denganKunci_(function () {
-    return catatScan_(token, String(req.sesi || ''), scanId, String(req.perangkat || '').slice(0, 40), new Date(), req.manual === true);
+    return catatScan_(token, String(req.sesi || ''), scanId, String(req.perangkat || '').slice(0, 40), new Date(), req.manual === true, ukurDari_(req));
   });
   if (hasil.ok && scanId) cache.put('sid_' + scanId, JSON.stringify(hasil), 21600);
   return hasil;
+}
+
+/** Data ukur efisiensi dari scanner: jalur check-in, lama layanan (ketik pertama → kirim), jeda dari hasil sebelumnya. */
+function ukurDari_(req, jalurPaksa) {
+  var jalur = jalurPaksa || String(req.jalur || '');
+  if (['kamera', 'ketik', 'cari', 'daftar'].indexOf(jalur) < 0) jalur = req.manual === true ? 'cari' : 'kamera';
+  return { jalur: jalur, durasi_ms: angkaUkur_(req.durasi_ms, 600000), jeda_ms: angkaUkur_(req.jeda_ms, 86400000) };
 }
 
 /* ---------- CARI MANUAL (petugas) ---------- */
@@ -459,18 +500,24 @@ function cari_(req) {
   var q = String(req.q || '').trim();
   var digit = q.replace(/\D/g, '');
   var pakaiWa = /^[\d\s+\-]+$/.test(q) && digit.length >= 3;
-  var qn = namaNormal_(q);
-  if (!pakaiWa && qn.length < 3) return { ok: false, pesan: 'Ketik minimal 3 huruf nama atau 3–4 angka terakhir WA.' };
+  var pakaiEmail = q.indexOf('@') >= 0 && q.length >= 4;
+  var qn = namaNormal_(q), qe = q.toLowerCase();
+  if (!pakaiWa && !pakaiEmail && qn.length < 3) return { ok: false, pesan: 'Ketik minimal 3 huruf nama, 3–4 angka terakhir WA, atau email.' };
 
   var mode = bacaPengaturan_().MODE || 'UJI', sesi = String(req.sesi || '');
   var shP = sheet_(TAB.PESERTA), hasil = [];
   if (shP.getLastRow() < 2) return { ok: true, hasil: [] };
-  var dp = shP.getRange(2, 1, shP.getLastRow() - 1, KOLOM.PESERTA.length).getValues();
+  var judulP = shP.getRange(1, 1, 1, shP.getLastColumn()).getValues()[0].map(String);
+  var kE = judulP.indexOf('email');
+  var dp = shP.getRange(2, 1, shP.getLastRow() - 1, Math.max(KOLOM.PESERTA.length, kE + 1)).getValues();
   for (var i = 0; i < dp.length && hasil.length < 5; i++) {
     var r = dp[i];
     if (String(r[9]) !== mode) continue;
-    var cocok = pakaiWa ? String(r[4]).slice(-digit.length) === digit : String(r[3]).indexOf(qn) >= 0;
-    if (cocok) hasil.push({ token: r[1], nama: r[2], wa_masked: r[5] });
+    var em = kE >= 0 ? String(r[kE]).toLowerCase() : '';
+    var cocok = pakaiEmail ? (em && em.indexOf(qe) >= 0)
+      : pakaiWa ? String(r[4]).slice(-digit.length) === digit
+      : String(r[3]).indexOf(qn) >= 0;
+    if (cocok) hasil.push({ token: r[1], nama: r[2], wa_masked: r[5], email_masked: maskEmail_(em), cara: String(r[7]) });
   }
   // Tandai yang sudah masuk di sesi ini
   var shS = sheet_(TAB.SCAN);
@@ -497,9 +544,10 @@ function daftarPetugas_(req) {
   if (scanId) { var lama = cache.get('sid_' + scanId); if (lama) return JSON.parse(lama); }
 
   var hasil = denganKunci_(function () {
-    var d = simpanPeserta_(nama, wa, 'petugas', {});
+    // petugas-gform = mengaku sudah daftar GForm tapi tidak ketemu di Cari (data perbandingan)
+    var d = simpanPeserta_(nama, wa, req.gform_tidak_ketemu === true ? 'petugas-gform' : 'petugas', {});
     if (!d.ok) return d;
-    var s = catatScan_(d.token, String(req.sesi || ''), scanId, String(req.perangkat || '').slice(0, 40), new Date(), true);
+    var s = catatScan_(d.token, String(req.sesi || ''), scanId, String(req.perangkat || '').slice(0, 40), new Date(), true, ukurDari_(req, 'daftar'));
     s.baru = d.baru;
     return s;
   });
@@ -507,7 +555,8 @@ function daftarPetugas_(req) {
   return hasil;
 }
 
-function catatScan_(token, sesiDipilih, scanId, perangkat, now, manual) {
+function catatScan_(token, sesiDipilih, scanId, perangkat, now, manual, ukur) {
+  ukur = ukur || { jalur: manual ? 'cari' : 'kamera', durasi_ms: '', jeda_ms: '' };
   var p = bacaPengaturan_();
   var mode = p.MODE || 'UJI';
   var daftarSesi = bacaSesi_();
@@ -543,13 +592,189 @@ function catatScan_(token, sesiDipilih, scanId, perangkat, now, manual) {
 
   var cocok = sesiDipilih === sesiJadwal ? 'Y' : 'T';
   shS.appendRow([now, scanId, aman_(token), peserta ? peserta.id : '', aman_(peserta ? peserta.nama : ''),
-    sesiDipilih, sesiJadwal, cocok, status, aman_(perangkat), mode]);
+    sesiDipilih, sesiJadwal, cocok, status, aman_(perangkat), mode, ukur.jalur, ukur.durasi_ms, ukur.jeda_ms]);
   shS.getRange(shS.getLastRow(), 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
 
   return {
     ok: true, status: status, token: token, nama: peserta ? peserta.nama : '',
     sesi: sesiDipilih, sesi_jadwal: sesiJadwal, cocok: cocok, pertama_masuk: pertama, mode: mode
   };
+}
+
+/* ===================== IMPOR GFORM ===================== */
+// Pendaftar lewat Google Form (link yang sudah beredar) diimpor ke PESERTA dengan cara_daftar = "gform".
+// Mereka TIDAK dikirimi QR: di pintu dicari lewat "Cari manual" → 🔵. Jadi ada data pembanding GForm vs QR.
+
+var POLA_GFORM = {
+  waktu: /timestamp|stempel waktu|cap waktu|tanda waktu|waktu pengisian/,
+  email: /e-?mail|surel/,
+  nama: /nama/,
+  bukanNama: /komunitas|instansi|kampus|sekolah|lembaga|organisasi|universitas|asal|afiliasi|panggilan|ig|instagram/,
+  wa: /whats\s*app|\bwa\b|no\.?\s*hp|nomor|telepon|telp|ponsel|handphone|\bhp\b|phone/,
+  setuju: /persetujuan|consent|menyetujui/
+};
+var POLA_FORM_GFORM = {
+  afiliasi_jenis: /datang sebagai|kategori|kalangan|jenis peserta/,
+  afiliasi: /komunitas|instansi|kampus|sekolah|lembaga|organisasi|universitas|afiliasi|asal/,
+  umur: /umur|usia/,
+  tahu_dari: /tahu|sumber info|dari mana/,
+  domisili: /domisili|tinggal/,
+  jenis_kelamin: /kelamin|gender/
+};
+
+/** Tebak kolom GForm dari judulnya. Hasil: {waktu, nama, wa, form:[{kunci,label,idx}]} (idx -1 = tidak ketemu). */
+function petaGform_(judul) {
+  var p = bacaPengaturan_(), pakai = {};
+  var low = judul.map(function (h) { return String(h).trim().toLowerCase(); });
+  function cari(pola, kecuali) {
+    for (var i = 0; i < low.length; i++) {
+      if (!pakai[i] && low[i] && pola.test(low[i]) && !(kecuali && kecuali.test(low[i]))) return i;
+    }
+    return -1;
+  }
+  function ambil(kunciPengaturan, cariFn) {
+    var o = String(p[kunciPengaturan] || '').trim().toLowerCase();
+    var i = o ? low.indexOf(o) : cariFn();
+    if (i >= 0) pakai[i] = true;
+    return i;
+  }
+  var peta = { judul: judul };
+  peta.waktu = ambil('GFORM_KOLOM_WAKTU', function () { return cari(POLA_GFORM.waktu); });
+  var email = ambil('GFORM_KOLOM_EMAIL', function () { return cari(POLA_GFORM.email); });
+  peta.nama = ambil('GFORM_KOLOM_NAMA', function () { return cari(POLA_GFORM.nama, POLA_GFORM.bukanNama); });
+  peta.wa = ambil('GFORM_KOLOM_WA', function () { return cari(POLA_GFORM.wa); });
+  peta.setuju = ambil('GFORM_KOLOM_SETUJU', function () { return cari(POLA_GFORM.setuju); });
+  peta.form = bacaForm_().map(function (f) {
+    if (f.kunci === 'email') return { kunci: f.kunci, label: f.label, idx: email };
+    var lab = f.label.toLowerCase();
+    var idx = ambil('GFORM_KOLOM_' + f.kunci.toUpperCase(), function () {
+      var i = low.indexOf(f.kunci);
+      if (i >= 0 && !pakai[i]) return i;
+      for (var j = 0; j < low.length; j++) if (!pakai[j] && low[j] && (low[j].indexOf(lab) >= 0 || lab.indexOf(low[j]) >= 0)) return j;
+      return POLA_FORM_GFORM[f.kunci] ? cari(POLA_FORM_GFORM[f.kunci]) : -1;
+    });
+    return { kunci: f.kunci, label: f.label, idx: idx, pilihan: f.pilihan };
+  });
+  // Kolom GForm lain (mis. lokasi, hari pemutaran, ikut diskusi) tetap disimpan: kolom "gf_<judul>" di PESERTA.
+  var dipakai = {};
+  peta.ekstra = [];
+  // Email selalu disimpan di kolom "email" (dipakai Cari manual), walau kolom email di tab FORM tidak aktif.
+  if (email >= 0 && !peta.form.some(function (f) { return f.kunci === 'email'; })) peta.ekstra.push({ kunci: 'email', label: 'email', idx: email, pilihan: [] });
+  low.forEach(function (h, i) {
+    if (pakai[i] || !h) return;
+    var k = ('gf_' + h.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')).slice(0, 30).replace(/_+$/, '');
+    while (dipakai[k] || KUNCI_TERLARANG.indexOf(k) >= 0) k = k.slice(0, 27) + '_' + i;
+    dipakai[k] = true;
+    peta.ekstra.push({ kunci: k, label: String(judul[i]).trim(), idx: i, pilihan: [] });
+  });
+  return peta;
+}
+
+/** Samakan jawaban pilihan GForm dengan pilihan di tab FORM (mis. "18-24" → "18–24", "15-17" → "< 18"). */
+function samakanPilihan_(v, pilihan) {
+  if (!v || !pilihan || !pilihan.length || pilihan.indexOf(v) >= 0) return v;
+  var bersih = function (x) { return String(x).toLowerCase().replace(/[–—-]/g, '-').replace(/\s+/g, ''); };
+  for (var i = 0; i < pilihan.length; i++) if (bersih(pilihan[i]) === bersih(v)) return pilihan[i];
+  var m = String(v).match(/^\s*(\d+)\s*[–—-]\s*(\d+)\s*$/);
+  if (m && Number(m[2]) < 18) for (var j = 0; j < pilihan.length; j++) if (/^<\s*18$/.test(pilihan[j].trim())) return pilihan[j];
+  return v;
+}
+
+function teksPeta_(peta) {
+  var j = function (i) { return i >= 0 ? '"' + peta.judul[i] + '"' : '— (tidak ketemu)'; };
+  var baris = ['Nama ← ' + j(peta.nama), 'WA ← ' + j(peta.wa), 'Waktu daftar ← ' + j(peta.waktu)];
+  peta.form.forEach(function (f) { baris.push(f.label + ' ← ' + j(f.idx)); });
+  baris.push('Persetujuan ← ' + j(peta.setuju));
+  if (peta.ekstra.length) baris.push('Disimpan apa adanya: ' + peta.ekstra.map(function (e) { return e.kunci; }).join(', '));
+  return baris.join('\n');
+}
+
+function imporGform() {
+  var sh = sheet_(TAB.GFORM);
+  if (!sh) { tampilkan_('Tab GFORM belum ada. Jalankan Ticketing → Setup dulu.'); return; }
+  if (sh.getLastRow() < 2) { tampilkan_('Tab GFORM masih kosong.\n\nIsi dulu dengan IMPORTRANGE atau tempel data respons GForm (lihat catatan di sel A1 tab GFORM).'); return; }
+  var nilai = sh.getDataRange().getValues();
+  var peta = petaGform_(nilai[0]);
+  if (peta.nama < 0) {
+    tampilkan_('Kolom NAMA tidak ketemu.\n\nJudul kolom di GFORM:\n' + nilai[0].join(' | ') +
+      '\n\nIsi PENGATURAN → kunci GFORM_KOLOM_NAMA, nilai = judul kolom nama yang benar, lalu ulangi.');
+    return;
+  }
+  var mode = bacaPengaturan_().MODE || 'UJI';
+  var ui = null;
+  try { ui = SpreadsheetApp.getUi(); } catch (e) {}
+  if (ui) {
+    var jawab = ui.alert('Impor dari GForm',
+      'Peta kolom (cek dulu):\n\n' + teksPeta_(peta) + '\n\nData masuk sebagai mode ' + mode + '.' +
+      (mode === 'UJI' ? ' (Setelah Mulai LIVE, impor ulang — data UJI ikut diarsipkan.)' : '') +
+      '\nBaris yang sudah pernah diimpor dilewati. Lanjut?', ui.ButtonSet.YES_NO);
+    if (jawab !== ui.Button.YES) return;
+  }
+  var hasil = denganKunci_(function () { return imporGformTulis_(nilai.slice(1), peta, mode); });
+  if (!hasil.ok) { tampilkan_(hasil.pesan); return; }
+  perbaruiLaporan_();
+  var st = hasil.stat;
+  tampilkan_('Impor GForm selesai ✅\n\n' +
+    'Respons di tab GFORM: ' + st.total + '\n' +
+    'Baru ditambahkan: ' + st.baru + '\n' +
+    'Sudah ada (impor sebelumnya): ' + st.sudah + '\n' +
+    'Dobel di GForm (orang sama isi >1×): ' + st.dobel + '\n' +
+    'Nama kosong (dilewati): ' + st.nama_kosong + '\n' +
+    'WA kosong: ' + st.wa_kosong + ' · WA tidak valid: ' + st.wa_invalid + ' (tetap diimpor, dicari lewat nama)');
+}
+
+function imporGformTulis_(baris, peta, mode) {
+  var shP = sheet_(TAB.PESERTA);
+  var petaForm = peta.form.filter(function (f) { return f.idx >= 0; }).concat(peta.ekstra);
+  var judulP = pastikanKolomPeserta_(petaForm.map(function (f) { return f.kunci; }));
+  var lebar = Math.max(judulP.length, KOLOM.PESERTA.length);
+  var kE = judulP.indexOf('email');
+  var data = shP.getLastRow() > 1 ? shP.getRange(2, 1, shP.getLastRow() - 1, Math.max(KOLOM.PESERTA.length, kE + 1)).getValues() : [];
+  // Kunci dobel: WA + nama. Tanpa WA (di GForm WA opsional): email + nama, supaya dua orang senama tanpa WA tidak tergabung.
+  var kunciOrang = function (wa, email, nn, m) { return (wa ? wa : 'e:' + String(email || '').toLowerCase()) + '|' + nn + '|' + m; };
+  var ada = {}, terpakai = {};
+  data.forEach(function (r) { ada[kunciOrang(String(r[4]), kE >= 0 ? r[kE] : '', String(r[3]), String(r[9]))] = true; terpakai[r[1]] = true; });
+  var fEmail = petaForm.filter(function (f) { return f.kunci === 'email'; })[0];
+
+  var st = { total: 0, baru: 0, sudah: 0, dobel: 0, nama_kosong: 0, wa_kosong: 0, wa_invalid: 0 };
+  var sekali = {}, tulis = [], urut = data.length;
+  baris.forEach(function (r) {
+    if (!r.some(function (v) { return String(v).trim() !== ''; })) return;
+    st.total++;
+    var nama = rapikanNama_(r[peta.nama]);
+    if (!nama) { st.nama_kosong++; return; }
+    var waMentah = peta.wa >= 0 ? String(r[peta.wa]).trim() : '';
+    var wa = normalWa_(waMentah);
+    if (!waMentah) st.wa_kosong++; else if (!wa) st.wa_invalid++;
+    var nn = namaNormal_(nama), kunci = kunciOrang(wa, fEmail ? String(r[fEmail.idx]).trim() : '', nn, mode);
+    if (sekali[kunci]) { st.dobel++; return; }
+    sekali[kunci] = true;
+    if (ada[kunci]) { st.sudah++; return; }
+    var token;
+    do { token = tokenAcak_(); } while (terpakai[token]);
+    terpakai[token] = true;
+    urut++;
+    var w = peta.waktu >= 0 && r[peta.waktu] instanceof Date ? r[peta.waktu] : new Date();
+    var setuju = peta.setuju >= 0 ? String(r[peta.setuju]).trim() : '';
+    setuju = /^(ya|yes|y|setuju)$/i.test(setuju) ? 'Y' : (setuju ? aman_(setuju).slice(0, 40) : 'GFORM');
+    var row = ['P' + ('0000' + urut).slice(-4), token, aman_(nama), nn, wa, maskWa_(wa), w, 'gform', setuju, mode];
+    while (row.length < lebar) row.push('');
+    petaForm.forEach(function (f) {
+      var v = String(r[f.idx] == null ? '' : r[f.idx]).replace(/\s+/g, ' ').trim().slice(0, 100);
+      v = f.kunci === 'email' ? v.toLowerCase() : samakanPilihan_(v, f.pilihan);
+      row[judulP.indexOf(f.kunci)] = aman_(v);
+    });
+    tulis.push(row);
+    st.baru++;
+  });
+  if (tulis.length) {
+    var awal = shP.getLastRow() + 1;
+    shP.getRange(awal, 1, tulis.length, lebar).setValues(tulis);
+    shP.getRange(awal, 7, tulis.length, 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
+  }
+  st.waktu = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+  try { PropertiesService.getDocumentProperties().setProperty('gform_stat_' + mode, JSON.stringify(st)); } catch (e) {}
+  return { ok: true, stat: st };
 }
 
 /* ===================== SANDBOX ===================== */
@@ -675,7 +900,7 @@ function pindahUji_() {
 
 function perbaruiLaporan() {
   perbaruiLaporan_();
-  tampilkan_('Laporan diperbarui: RINGKASAN, KEHADIRAN, PER_SESI.');
+  tampilkan_('Laporan diperbarui: RINGKASAN, PERBANDINGAN, KEHADIRAN, PER_SESI.');
 }
 
 function perbaruiLaporan_() {
@@ -700,7 +925,8 @@ function perbaruiLaporan_() {
     ['Total pendaftar', '=COUNTIFS(PESERTA!J2:J,' + MODE + ')'],
     ['• pra-acara', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"pra-acara")'],
     ['• di tempat', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"di tempat")'],
-    ['• lewat petugas', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"petugas")'],
+    ['• lewat petugas', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"petugas*")'],
+    ['• impor GForm', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"gform")'],
     ['Nomor WA unik', '=IFERROR(COUNTUNIQUE(FILTER(PESERTA!E2:E,PESERTA!J2:J=' + MODE + ')),0)']
   ];
   R.getRange(6, 1, P.length, 1).setValues(P.map(function (r) { return [r[0]]; }));
@@ -815,4 +1041,94 @@ function perbaruiLaporan_() {
   S.getRange('A5:A').setNumberFormat('yyyy-mm-dd hh:mm:ss');
   S.setFrozenRows(4);
   S.setColumnWidth(1, 170); S.setColumnWidth(2, 220);
+
+  perbandingan_(ss, MODE);
+}
+
+/* ---------- PERBANDINGAN (GForm vs tiket QR) ---------- */
+function perbandingan_(ss, MODE) {
+  var B = ss.getSheetByName(TAB.PERBANDINGAN) || ss.insertSheet(TAB.PERBANDINGAN);
+  B.clear(); B.clearNotes();
+  var tulis = function (a1, v) { var c = B.getRange(a1); if (String(v).charAt(0) === '=') c.setFormula(v); else c.setValue(v); return c; };
+  var judul = function (r, t, lebar) {
+    B.getRange(r, 1, 1, lebar || 6).setBackground('#1f2937').setFontColor('#ffffff').setFontWeight('bold');
+    B.getRange(r, 1).setValue(t);
+  };
+  var hadir = '((SCAN!$I$2:$I="MASUK")+(SCAN!$I$2:$I="MANUAL"))';
+  var caraScan = 'IFERROR(VLOOKUP(SCAN!$C$2:$C,PESERTA!$B$2:$H,7,FALSE),"")';
+  var modeS = 'SCAN!$K$2:$K=' + MODE;
+
+  tulis('A1', '="Perbandingan GForm vs Tiket QR · mode "&' + MODE).setFontSize(16).setFontWeight('bold');
+  tulis('A2', 'Terisi otomatis. Durasi layanan = dari petugas mulai mengetik (cari / daftar / token) sampai check-in dikirim. ' +
+    'Jeda antre = selang dari hasil scan sebelumnya di HP yang sama (hanya ≤ 2 menit = saat ada antrean). Scan kamera tidak punya durasi ketik, jadi bandingkan lewat jeda antre.')
+    .setFontStyle('italic').setFontColor('#6b7280').setWrap(true);
+  B.getRange('A2:F2').merge(); B.setRowHeight(2, 48);
+
+  /* 1. Per jalur check-in */
+  judul(4, '1. WAKTU DI MEJA PINTU (check-in pertama: 🟢 MASUK + 🔵 MANUAL)');
+  B.getRange('A5:F5').setValues([['jalur', 'check-in', 'median durasi layanan (dtk)', 'median jeda antre (dtk)', 'sampel jeda', '≈ orang / menit / meja']])
+    .setFontWeight('bold').setBackground('#e5e7eb').setWrap(true);
+  var jalur = [
+    ['📷 Scan QR (kamera)', 'SCAN!$L$2:$L="kamera"'],
+    ['⌨️ Token diketik', 'SCAN!$L$2:$L="ketik"'],
+    ['🔎 Cari manual · pendaftar GForm', '(SCAN!$L$2:$L="cari")*(' + caraScan + '="gform")'],
+    ['🔎 Cari manual · lainnya (QR hilang dll.)', '(SCAN!$L$2:$L="cari")*(' + caraScan + '<>"gform")'],
+    ['📝 Daftar oleh petugas', 'SCAN!$L$2:$L="daftar"']
+  ];
+  jalur.forEach(function (j, i) {
+    var r = 6 + i, sy = modeS + ',' + hadir + ',' + j[1];
+    B.getRange(r, 1).setValue(j[0]);
+    B.getRange(r, 2).setFormula('=IFERROR(ROWS(FILTER(SCAN!$C$2:$C,' + sy + ')),0)');
+    B.getRange(r, 3).setFormula('=IFERROR(MEDIAN(FILTER(SCAN!$M$2:$M,' + sy + ',SCAN!$M$2:$M<>""))/1000,"-")');
+    B.getRange(r, 4).setFormula('=IFERROR(MEDIAN(FILTER(SCAN!$N$2:$N,' + sy + ',SCAN!$N$2:$N>0,SCAN!$N$2:$N<=120000))/1000,"-")');
+    B.getRange(r, 5).setFormula('=IFERROR(ROWS(FILTER(SCAN!$N$2:$N,' + sy + ',SCAN!$N$2:$N>0,SCAN!$N$2:$N<=120000)),0)');
+    B.getRange(r, 6).setFormula('=IF(ISNUMBER(D' + r + '),60/D' + r + ',"-")');
+  });
+  B.getRange('C6:D10').setNumberFormat('0.0'); B.getRange('F6:F10').setNumberFormat('0.0');
+  tulis('A11', 'Scan tanpa data jalur (sebelum pembaruan) tidak dihitung di tabel ini. Angka valid kalau sampel ≥ 20 per jalur — cocokkan dengan stopwatch relawan.')
+    .setFontStyle('italic').setFontColor('#6b7280');
+
+  /* 2. GForm */
+  var st = {};
+  try { st = JSON.parse(PropertiesService.getDocumentProperties().getProperty('gform_stat_' + (bacaPengaturan_().MODE || 'UJI')) || '{}'); } catch (e) {}
+  var ada = st && st.waktu;
+  judul(13, '2. PENDAFTAR GFORM' + (ada ? ' (statistik data per impor terakhir ' + st.waktu + ')' : ' (belum pernah diimpor)'), 2);
+  var G = [
+    ['Respons di tab GFORM', ada ? st.total : '-'],
+    ['Peserta hasil impor', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"gform")'],
+    ['Dobel di GForm (orang sama isi >1×)', ada ? st.dobel : '-'],
+    ['Nama kosong (dilewati)', ada ? st.nama_kosong : '-'],
+    ['WA kosong', ada ? st.wa_kosong : '-'],
+    ['WA tidak valid', ada ? st.wa_invalid : '-'],
+    ['Hadir (orang unik)', '=IFERROR(COUNTUNIQUE(FILTER(SCAN!$C$2:$C,' + modeS + ',' + hadir + ',' + caraScan + '="gform")),0)'],
+    ['% hadir (show-up rate)', '=IF(N(B15)=0,"-",B20/B15)'],
+    ['Mengaku daftar GForm tapi tidak ketemu → didaftarkan petugas', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"petugas-gform")']
+  ];
+  G.forEach(function (g, i) { B.getRange(14 + i, 1).setValue(g[0]); tulis('B' + (14 + i), g[1]); });
+  B.getRange('B21').setNumberFormat('0%');
+
+  /* 3. Sistem tiket QR */
+  var judulP = pastikanKolomPeserta_([KOLOM_DURASI_ISI]);
+  var d = huruf_(judulP.indexOf(KOLOM_DURASI_ISI) + 1);
+  var dobel = 0;
+  try { dobel = Number(PropertiesService.getDocumentProperties().getProperty('dobel_' + (bacaPengaturan_().MODE || 'UJI')) || 0); } catch (e) {}
+  judul(24, '3. TIKET QR (daftar sendiri di HP)', 2);
+  var Q = [
+    ['Daftar sendiri di tempat', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"di tempat")'],
+    ['Daftar sendiri sebelum hari H (link QR tersebar)', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"pra-acara")'],
+    ['Median waktu isi form di HP (dtk)', '=IFERROR(MEDIAN(FILTER(PESERTA!' + d + '2:' + d + ',PESERTA!J2:J=' + MODE + ',PESERTA!' + d + '2:' + d + '<>""))/1000,"-")'],
+    ['WA tidak valid tersimpan', '0 (ditolak saat mengisi)'],
+    ['Percobaan daftar dobel → dikembalikan ke tiket lama (per laporan diperbarui)', dobel]
+  ];
+  Q.forEach(function (q, i) { B.getRange(25 + i, 1).setValue(q[0]); tulis('B' + (25 + i), q[1]); });
+  B.getRange('B27').setNumberFormat('0.0');
+
+  /* 4. Kedatangan per jam per jalur */
+  judul(31, '4. KEDATANGAN PER JAM PER JALUR (lihat jam puncak)');
+  tulis('A32', '=IFERROR(QUERY(SCAN!A1:N,"select toDate(A), hour(A), count(C) where (I = \'MASUK\' or I = \'MANUAL\') and K = \'"&' + MODE +
+    '&"\' and L <> \'\' group by toDate(A), hour(A) pivot L label toDate(A) \'tanggal\', hour(A) \'jam\'",1),"belum ada data")');
+  B.getRange('A33:A200').setNumberFormat('yyyy-mm-dd');
+
+  B.setColumnWidth(1, 330); B.setColumnWidth(2, 110); B.setColumnWidth(3, 130); B.setColumnWidth(4, 130); B.setColumnWidth(5, 90); B.setColumnWidth(6, 120);
+  B.setFrozenRows(1);
 }

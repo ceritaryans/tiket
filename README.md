@@ -34,8 +34,15 @@ Menu di Sheet: **Ticketing → Setup / Isi data contoh / Reset sandbox**.
 - *Reset sandbox*: memindah semua baris UJI dari PESERTA & SCAN ke ARSIP_UJI (tidak menghapus).
 
 ## Tab Sheet
-RINGKASAN (insight, rumus live) · KEHADIRAN (peserta × sesi) · PER_SESI (daftar hadir per sesi, dropdown) · PESERTA · SCAN · SESI · FORM (kolom tambahan form daftar, aktif = Y) · PENGATURAN · ARSIP_UJI.
-Menu **Ticketing**: Setup · Isi data contoh · Reset sandbox · Perbarui laporan · Lihat PIN · Mulai LIVE · Darurat: kembali ke UJI.
+RINGKASAN (insight, rumus live) · PERBANDINGAN (GForm vs tiket QR) · KEHADIRAN (peserta × sesi) · PER_SESI (daftar hadir per sesi, dropdown) · PESERTA · SCAN · GFORM (data respons Google Form) · SESI · FORM (kolom tambahan form daftar, aktif = Y) · PENGATURAN · ARSIP_UJI.
+Menu **Ticketing**: Setup · Isi data contoh · Reset sandbox · Impor dari GForm · Perbarui laporan · Lihat PIN · Mulai LIVE · Darurat: kembali ke UJI.
+
+## GForm + tiket QR (hybrid)
+Pendaftar lewat Google Form yang sudah beredar tetap pakai GForm; tiket QR dipakai on the spot.
+- Tab **GFORM**: `=IMPORTRANGE(...)` atau tempel data respons. Menu **Impor dari GForm** → PESERTA dengan `cara_daftar = gform` (boleh diulang, hanya baris baru). Kolom dikenali dari judul; salah tebak → `PENGATURAN` `GFORM_KOLOM_NAMA` / `_WA` / `_WAKTU` / `_EMAIL`. Kolom GForm lain disimpan sebagai `gf_…`.
+- Di pintu: pendaftar GForm dicari lewat **Cari manual** (nama / email / 4 angka akhir WA, bertanda *GForm*) → 🔵. Tidak ketemu → *Daftarkan di sini* + centang → `cara_daftar = petugas-gform`.
+- SCAN mencatat `jalur` (kamera/ketik/cari/daftar), `durasi_ms` (ketikan pertama → kirim), `jeda_ms` (selang dari hasil sebelumnya di HP yang sama). PESERTA mencatat `durasi_isi_ms` (lama isi form di HP peserta).
+- Tab **PERBANDINGAN**: waktu di meja per jalur, statistik data GForm (dobel, WA kosong/tidak valid, show-up rate), tiket QR, kedatangan per jam per jalur.
 
 ## Cache
 Setiap mengubah file di `js/`, `css/`, `vendor/`: naikkan `?v=N` di semua tag `<script>`/`<link>` HTML.
