@@ -41,6 +41,8 @@ function onOpen() {
     .addSeparator()
     .addItem('Mulai LIVE (sekali, sebelum link disebar)', 'mulaiLive')
     .addItem('Darurat: kembali ke mode UJI', 'kembaliUji')
+    .addSeparator()
+    .addItem('Hapus data pribadi SEKARANG (anonimkan, tidak bisa dibatalkan)', 'hapusDataPribadiSekarang')
     .addToUi();
 }
 
@@ -64,7 +66,7 @@ function setup() {
     ['GFORM_TUTUP', '', 'Jam GForm ditutup (WITA, contoh 2026-12-10 23:59). Diisi lewat menu Impor GForm otomatis.'],
     ['GFORM_OTOMATIS', 'MATI', 'Status impor otomatis (diisi script, jangan diketik)'],
     ['GFORM_IMPOR_TERAKHIR', '', 'Hasil impor otomatis terakhir (diisi script)']
-  ];
+  ].concat(PENGATURAN_BARU);
   var ada = bacaPengaturan_();
   var tambah = awal.filter(function (r) { return !(r[0] in ada); });
   if (tambah.length) {
@@ -143,6 +145,7 @@ function setup() {
   });
 
   perbaruiLaporan_();
+  pastikanTriggerRetensi_();
   URUTAN_TAB.forEach(function (n, i) {
     var sh = ss.getSheetByName(n);
     if (sh) { ss.setActiveSheet(sh); ss.moveActiveSheet(i + 1); }
@@ -309,6 +312,7 @@ function info_() {
   return {
     ok: true,
     nama_event: p.NAMA_EVENT || '',
+    tagline: p.TAGLINE || '',
     mode: p.MODE || 'UJI',
     teks_persetujuan: p.TEKS_PERSETUJUAN || '',
     buka_pintu_menit: Number(p.BUKA_PINTU_MENIT) || 30,
@@ -797,6 +801,7 @@ function imporGformOtomatis() {
     }
   }
   setPengaturan_('GFORM_IMPOR_TERAKHIR', Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm') + ' · ' + catatan);
+  pastikanTriggerRetensi_();
   var tutup = waktuTutupGform_(p.GFORM_TUTUP);
   if (tutup && now.getTime() >= tutup) { // impor ini = impor terakhir sesudah GForm tutup
     hapusTriggerGform_();
@@ -870,6 +875,92 @@ function imporGformTulis_(baris, peta, mode) {
   return { ok: true, stat: st };
 }
 
+/* ===================== RETENSI DATA (janji GForm: dihapus ≤ 90 hari setelah acara) ===================== */
+// Trigger harian "cekRetensiData" dipasang otomatis (oleh Setup, Mulai LIVE, dan impor GForm otomatis).
+// Pada tanggal PENGATURAN → HAPUS_DATA_PADA: data pribadi dianonimkan; angka laporan tetap ada.
+
+var PENGATURAN_BARU = [
+  ['TAGLINE', 'Pemutaran Film & Diskusi · 11–12 Desember 2026', 'Teks kecil di bawah nama event (halaman daftar, tiket, poster)'],
+  ['HAPUS_DATA_PADA', '2027-03-01', 'Data pribadi dianonimkan OTOMATIS pada tanggal ini (janji di GForm: dihapus ≤ 90 hari setelah acara 12 Des = 12 Mar 2027). Kosongkan = nonaktif.'],
+  ['DATA_DIHAPUS', '', 'Diisi script saat data pribadi sudah dianonimkan']
+];
+
+/** Tambah kunci PENGATURAN baru yang belum ada (tanpa perlu menjalankan Setup). */
+function lengkapiPengaturan_() {
+  var p = bacaPengaturan_(), sh = sheet_(TAB.PENGATURAN);
+  PENGATURAN_BARU.forEach(function (r) { if (!(r[0] in p)) sh.appendRow(r); });
+}
+
+function pastikanTriggerRetensi_() {
+  try {
+    lengkapiPengaturan_();
+    var ada = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'cekRetensiData'; });
+    var p = bacaPengaturan_();
+    if (!ada && p.HAPUS_DATA_PADA && !p.DATA_DIHAPUS) ScriptApp.newTrigger('cekRetensiData').timeBased().everyDays(1).atHour(3).create();
+  } catch (e) { Logger.log('Trigger retensi gagal dipasang: ' + e); }
+}
+
+function cekRetensiData() {
+  var p = bacaPengaturan_();
+  var m = String(p.HAPUS_DATA_PADA || '').match(/^(\d{4}-\d{2}-\d{2})$/);
+  if (p.DATA_DIHAPUS || !m) return;
+  if (Date.now() < new Date(m[1] + 'T00:00:00+08:00').getTime()) return;
+  var h = denganKunci_(hapusDataPribadi_);
+  if (h.ok) {
+    ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cekRetensiData') ScriptApp.deleteTrigger(t); });
+  }
+}
+
+function hapusDataPribadiSekarang() {
+  var ui = SpreadsheetApp.getUi();
+  var jawab = ui.alert('Hapus data pribadi SEKARANG',
+    'Nama, nomor WA, email, isian teks bebas (mis. nama komunitas), nama di SCAN, nama petugas, seluruh ARSIP_UJI, dan isi tab GFORM akan DIHAPUS.\n' +
+    'Angka laporan (jumlah, umur, tahu dari, lokasi, waktu) tetap ada.\n\nTIDAK BISA DIBATALKAN. Lanjut?', ui.ButtonSet.YES_NO);
+  if (jawab !== ui.Button.YES) return;
+  var h = denganKunci_(hapusDataPribadi_);
+  ui.alert(h.ok ? 'Data pribadi sudah dianonimkan ✅\n' + h.pesan : h.pesan);
+}
+
+/** Anonimkan: kolom identitas dikosongkan, kolom kategori (pilihan, gf_*, waktu, cara, mode, token) dibiarkan untuk statistik. */
+function hapusDataPribadi_() {
+  var n = 0;
+  hapusTriggerGform_();
+  setPengaturan_('GFORM_OTOMATIS', 'MATI (data pribadi sudah dihapus)');
+
+  var shP = sheet_(TAB.PESERTA);
+  if (shP && shP.getLastRow() > 1) {
+    var judul = shP.getRange(1, 1, 1, shP.getLastColumn()).getValues()[0].map(String);
+    var bebas = bacaFormSemua_().filter(function (f) { return f.tipe !== 'pilihan'; }).map(function (f) { return f.kunci; });
+    var hapus = ['nama', 'nama_normal', 'wa_normal', 'wa_masked', 'email'].concat(bebas);
+    var rng = shP.getRange(2, 1, shP.getLastRow() - 1, judul.length), v = rng.getValues();
+    v.forEach(function (r) {
+      judul.forEach(function (h, c) { if (hapus.indexOf(h) >= 0) r[c] = h === 'nama' ? '(dihapus)' : ''; });
+    });
+    rng.setValues(v); n = v.length;
+  }
+  var shS = sheet_(TAB.SCAN);
+  if (shS && shS.getLastRow() > 1) {
+    shS.getRange(2, 5, shS.getLastRow() - 1, 1).clearContent();  // nama
+    shS.getRange(2, 10, shS.getLastRow() - 1, 1).clearContent(); // perangkat / nama petugas
+  }
+  var shA = sheet_(TAB.ARSIP);
+  if (shA && shA.getLastRow() > 1) shA.getRange(2, 1, shA.getLastRow() - 1, shA.getLastColumn()).clearContent();
+  var shG = sheet_(TAB.GFORM);
+  if (shG) shG.clearContents(); // memutus IMPORTRANGE
+  var waktu = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+  setPengaturan_('DATA_DIHAPUS', waktu + ' · ' + n + ' peserta dianonimkan');
+  return { ok: true, pesan: n + ' peserta dianonimkan; ARSIP_UJI & GFORM dikosongkan. Sheet respons GForm milik pemilik form TIDAK ikut terhapus.' };
+}
+
+/** Semua baris tab FORM (termasuk yang tidak aktif) — untuk retensi. */
+function bacaFormSemua_() {
+  var sh = sheet_(TAB.FORM);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 3).getDisplayValues().map(function (r) {
+    return { kunci: String(r[0]).trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 30), tipe: String(r[2]).trim() };
+  }).filter(function (f) { return f.kunci; });
+}
+
 /* ===================== SANDBOX ===================== */
 
 function isiDataContoh() {
@@ -940,6 +1031,7 @@ function mulaiLive() {
   if (!hasil.ok) { ui.alert(hasil.pesan); return; }
   setPengaturan_('MODE', 'LIVE');
   perbaruiLaporan_();
+  pastikanTriggerRetensi_();
   ui.alert('MODE = LIVE ✅\n' + hasil.total + ' baris UJI dipindah ke ARSIP_UJI.\nMulai sekarang semua pendaftaran & scan tercatat sebagai data asli.');
 }
 

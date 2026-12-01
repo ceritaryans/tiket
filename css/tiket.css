@@ -1,6 +1,7 @@
 :root {
-  --bg: #0f1115; --kartu: #1a1d24; --teks: #f3f4f6; --redup: #9ca3af; --aksen: #f59e0b;
-  --hijau: #16a34a; --kuning: #eab308; --merah: #dc2626; --biru: #2563eb; --garis: #2b303a;
+  /* Warna BAKATUMU (dari header GForm): pink logo, ungu-gelap latar */
+  --bg: #15121c; --kartu: #1f1b29; --teks: #f5f3f7; --redup: #a8a2b3; --aksen: #ec3f8f;
+  --hijau: #16a34a; --kuning: #eab308; --merah: #dc2626; --biru: #2563eb; --garis: #352f45;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--teks); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -12,12 +13,14 @@ h1 { font-size: 24px; margin: 16px 0 4px; }
 .kartu { background: var(--kartu); border: 1px solid var(--garis); border-radius: 14px; padding: 16px; margin: 12px 0; }
 label { display: block; font-weight: 600; margin: 12px 0 6px; }
 input[type=text], input[type=tel], input[type=password], input[type=email], select {
-  width: 100%; font-size: 18px; padding: 12px; border-radius: 10px; border: 1px solid var(--garis); background: #0b0d11; color: var(--teks);
+  width: 100%; font-size: 18px; padding: 12px; border-radius: 10px; border: 1px solid var(--garis); background: #0f0d14; color: var(--teks);
 }
 .cek { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin-top: 16px; }
 .cek input { width: 22px; height: 22px; flex: none; margin-top: 2px; }
-button { font: inherit; font-size: 18px; font-weight: 700; padding: 14px; border-radius: 12px; border: 0; width: 100%; margin-top: 12px; cursor: pointer; background: var(--aksen); color: #111; }
-button.sekunder { background: #2b303a; color: var(--teks); }
+button { font: inherit; font-size: 18px; font-weight: 700; padding: 14px; border-radius: 12px; border: 0; width: 100%; margin-top: 12px; cursor: pointer; background: var(--aksen); color: #fff; }
+button.sekunder { background: var(--garis); color: var(--teks); }
+.header-acara { margin: 0 -16px 4px; }
+.header-acara img { width: 100%; height: auto; aspect-ratio: 4 / 1; object-fit: cover; display: block; }
 button:disabled { opacity: .5; }
 .galat { color: #fca5a5; min-height: 1.2em; margin-top: 8px; }
 .kecil { font-size: 13px; color: var(--redup); }

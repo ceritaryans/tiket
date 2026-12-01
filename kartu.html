@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Kartu Petugas</title>
+<title>Kartu Petugas · BAKATUMU</title>
 <style>
   :root { --teks: #111; --redup: #555; --garis: #ccc; }
   * { box-sizing: border-box; }
@@ -23,17 +23,19 @@
   td:first-child { width: 34%; font-weight: 600; }
   .s { display: inline-block; padding: 1px 6px; border-radius: 4px; color: #fff; font-weight: 700; font-size: 12px; }
   .peringatan { border: 2px dashed #b91c1c; padding: 6px 8px; margin-top: 8px; font-size: 13px; }
+  .logo { width: 100%; max-height: 110px; object-fit: cover; border-radius: 8px; display: block; margin-bottom: 8px; }
   .tombol { margin: 12px 0; padding: 10px 14px; font-size: 16px; border: 0; border-radius: 8px; background: #111; color: #fff; cursor: pointer; }
   @media print { .tanpa-cetak { display: none; } body { padding: 0; font-size: 12.5px; } @page { size: A4; margin: 12mm; } }
 </style>
 </head>
 <body>
 <button class="tombol tanpa-cetak" onclick="window.print()">🖨️ Cetak / simpan PDF</button>
+<img class="logo" src="img/bakatumu-header.jpg?v=7" alt="BAKATUMU">
 
 <div class="atas">
   <div>
     <h1>Kartu Petugas Scan</h1>
-    <div id="namaEvent" style="color:var(--redup)">Ticketing QR · Komunitas Film Kupang</div>
+    <div id="namaEvent" style="color:var(--redup)">BAKATUMU · Komunitas Film Kupang</div>
     <div class="isian">
       <span>Nama petugas / pintu</span><span></span>
       <span>PIN (tulis tangan)</span><span></span>
@@ -81,9 +83,9 @@
   <li>Cek sesi aktif sama dengan petugas lain.</li>
 </ul>
 
-<script src="vendor/qrcode.js?v=6"></script>
-<script src="js/config.js?v=6"></script>
-<script src="js/api.js?v=6"></script>
+<script src="vendor/qrcode.js?v=7"></script>
+<script src="js/config.js?v=7"></script>
+<script src="js/api.js?v=7"></script>
 <script>
   (function () {
     var url = location.href.replace(/kartu\.html.*$/, 'scan.html');

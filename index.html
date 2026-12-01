@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0f1115">
-<title>Daftar Penonton</title>
-<link rel="stylesheet" href="css/tiket.css?v=6">
+<meta name="theme-color" content="#15121c">
+<title>Daftar · BAKATUMU</title>
+<link rel="stylesheet" href="css/tiket.css?v=7">
 </head>
 <body>
 <div id="bannerUji" class="banner-uji sembunyi">MODE UJI — data percobaan, boleh dicoba sepuasnya</div>
+<div class="header-acara"><img src="img/bakatumu-header.jpg?v=7" alt="BAKATUMU" width="1200" height="300"></div>
 
 <h1 id="judul">Daftar Penonton</h1>
-<p class="sub" id="subjudul">Isi nama dan nomor WA untuk mendapat tiket QR (gratis).</p>
+<p class="sub"><span id="tagline">Pemutaran Film &amp; Diskusi · 11–12 Desember 2026</span> · Komunitas Film Kupang<br>Isi data di bawah untuk mendapat tiket QR (gratis).</p>
 
 <div id="tiketSaya" class="kartu sembunyi">
   <label style="margin-top:0">🎟️ Tiket tersimpan di HP ini</label>
@@ -40,13 +41,14 @@
   </div>
 </section>
 
-<script src="vendor/qrcode.js?v=6"></script>
-<script src="js/config.js?v=6"></script>
-<script src="js/api.js?v=6"></script>
+<script src="vendor/qrcode.js?v=7"></script>
+<script src="js/config.js?v=7"></script>
+<script src="js/api.js?v=7"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var info = { nama_event: '', mode: 'UJI' }, tiketBlob = null, tiketNama = 'tiket.png';
+  var logo = new Image(); logo.src = 'img/bakatumu-header.jpg?v=7'; // digambar di atas tiket
   // Lama isi form (data perbandingan): dari isian pertama sampai tombol kirim.
   var mulaiIsi = 0;
   ['input', 'change'].forEach(function (e) { $('form').addEventListener(e, function () { if (!mulaiIsi) mulaiIsi = Date.now(); }); });
@@ -55,7 +57,8 @@
     if (!r || !r.ok) return;
     info = r;
     if (r.mode !== 'LIVE') $('bannerUji').classList.remove('sembunyi');
-    if (r.nama_event) { $('judul').textContent = 'Daftar · ' + r.nama_event; document.title = 'Daftar · ' + r.nama_event; }
+    if (r.nama_event) document.title = 'Daftar · ' + r.nama_event;
+    if (r.tagline) $('tagline').textContent = r.tagline;
     if (r.teks_persetujuan) $('teksSetuju').textContent = r.teks_persetujuan;
     buatKolomTambahan(r.form || []);
     tampilTiketSaya();
@@ -147,27 +150,34 @@
   }
 
   function gambarTiket(r) {
-    var W = 720, H = 1040, c = document.createElement('canvas'), x = c.getContext('2d');
+    var W = 720, H = 1100, c = document.createElement('canvas'), x = c.getContext('2d');
     c.width = W; c.height = H;
     x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
-    x.fillStyle = '#0f1115'; x.fillRect(0, 0, W, 150);
-    x.fillStyle = '#f59e0b'; x.font = 'bold 26px system-ui, sans-serif'; x.textAlign = 'center';
-    x.fillText('KOMUNITAS FILM KUPANG', W / 2, 55);
-    x.fillStyle = '#ffffff'; x.font = 'bold 40px system-ui, sans-serif';
-    x.fillText(potong(x, r.nama_event || info.nama_event || 'Tiket', W - 60), W / 2, 110);
+    x.textAlign = 'center';
+    if (logo.complete && logo.naturalWidth) {
+      x.drawImage(logo, 0, 0, W, 180); // header BAKATUMU (rasio 4:1)
+    } else {
+      x.fillStyle = '#15121c'; x.fillRect(0, 0, W, 180);
+      x.fillStyle = '#ec3f8f'; x.font = 'bold 64px system-ui, sans-serif';
+      x.fillText(potong(x, r.nama_event || info.nama_event || 'Tiket', W - 60), W / 2, 115);
+    }
+    x.fillStyle = '#555555'; x.font = '24px system-ui, sans-serif';
+    x.fillText(potong(x, info.tagline || 'Pemutaran Film & Diskusi · 11–12 Desember 2026', W - 40), W / 2, 220);
 
     var qr = qrcode(0, 'M'); qr.addData(r.token); qr.make();
     var n = qr.getModuleCount(), ukuran = 520, sel = Math.floor(ukuran / (n + 8)), sisi = sel * n;
-    var ox = Math.round((W - sisi) / 2), oy = 190 + Math.round((ukuran - sisi) / 2);
+    var ox = Math.round((W - sisi) / 2), oy = 240 + Math.round((ukuran - sisi) / 2);
     x.fillStyle = '#000000';
     for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) if (qr.isDark(i, j)) x.fillRect(ox + j * sel, oy + i * sel, sel, sel);
 
     x.fillStyle = '#111111'; x.font = 'bold 54px ui-monospace, Menlo, monospace';
-    x.fillText(r.token, W / 2, 790);
+    x.fillText(r.token, W / 2, 840);
     x.font = 'bold 38px system-ui, sans-serif';
-    x.fillText(potong(x, r.nama, W - 60), W / 2, 860);
+    x.fillText(potong(x, r.nama, W - 60), W / 2, 905);
     x.fillStyle = '#555555'; x.font = '24px system-ui, sans-serif';
-    x.fillText('Tunjukkan QR ini di pintu masuk', W / 2, 920);
+    x.fillText('Tunjukkan QR ini di pintu masuk', W / 2, 960);
+    x.fillStyle = '#ec3f8f'; x.font = 'bold 20px system-ui, sans-serif';
+    x.fillText('KOMUNITAS FILM KUPANG', W / 2, 1000);
     if (r.mode && r.mode !== 'LIVE') {
       x.fillStyle = '#b45309'; x.fillRect(0, H - 70, W, 70);
       x.fillStyle = '#ffffff'; x.font = 'bold 28px system-ui, sans-serif';

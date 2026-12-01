@@ -1,4 +1,4 @@
-# tiket — prototipe ticketing QR KFK (beta, demo cut)
+# tiket — ticketing QR KFK · BAKATUMU 2026 (beta)
 
 Halaman statis (GitHub Pages) + backend Google Apps Script + Google Sheet. Gratis, tanpa layanan pihak ketiga.
 
@@ -43,6 +43,12 @@ Pendaftar lewat Google Form yang sudah beredar tetap pakai GForm; tiket QR dipak
 - Di pintu: pendaftar GForm dicari lewat **Cari manual** (nama / email / 4 angka akhir WA, bertanda *GForm*) → 🔵. Tidak ketemu → *Daftarkan di sini* + centang → `cara_daftar = petugas-gform`.
 - SCAN mencatat `jalur` (kamera/ketik/cari/daftar), `durasi_ms` (ketikan pertama → kirim), `jeda_ms` (selang dari hasil sebelumnya di HP yang sama). PESERTA mencatat `durasi_isi_ms` (lama isi form di HP peserta).
 - Tab **PERBANDINGAN**: waktu di meja per jalur, statistik data GForm (dobel, WA kosong/tidak valid, show-up rate), tiket QR, kedatangan per jam per jalur.
+
+## Retensi data
+`PENGATURAN → HAPUS_DATA_PADA` (default 2027-03-01): trigger harian `cekRetensiData` (dipasang otomatis oleh Setup / Mulai LIVE / impor GForm otomatis) menganonimkan nama, WA, email, isian teks bebas, nama di SCAN, nama petugas, mengosongkan ARSIP_UJI & GFORM. Angka laporan tetap. Manual: menu *Hapus data pribadi SEKARANG*. Sheet respons GForm milik pemilik form tidak ikut.
+
+## Branding
+`img/bakatumu-header.jpg` = header GForm panitia (1200×300). Teks event dari `PENGATURAN → NAMA_EVENT` / `TAGLINE`. Warna di `css/tiket.css` (`--aksen` pink logo).
 
 ## Cache
 Setiap mengubah file di `js/`, `css/`, `vendor/`: naikkan `?v=N` di semua tag `<script>`/`<link>` HTML.

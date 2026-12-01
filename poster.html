@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Poster QR Daftar</title>
+<title>Poster QR Daftar · BAKATUMU</title>
 <style>
   * { box-sizing: border-box; }
   body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #fff; color: #111; margin: 0 auto; padding: 16px; max-width: 760px; text-align: center; }
   .poster { border: 3px solid #111; border-radius: 18px; padding: 28px 20px; }
   .kfk { letter-spacing: 3px; font-weight: 700; color: #b45309; }
-  h1 { font-size: clamp(28px, 7vw, 48px); margin: 8px 0; }
+  .logo { width: 100%; height: auto; border-radius: 10px; display: block; margin: 8px 0; }
+  .tagline { font-size: clamp(16px, 4vw, 22px); color: #333; margin: 4px 0 8px; }
   .ajak { font-size: clamp(20px, 5vw, 30px); font-weight: 800; margin: 8px 0 16px; }
   #qr svg { width: min(78vw, 460px); height: auto; display: block; margin: 0 auto; }
   .url { font-family: ui-monospace, Menlo, monospace; font-size: clamp(16px, 4vw, 24px); margin-top: 12px; word-break: break-all; }
@@ -31,16 +32,17 @@
 
 <div class="poster">
   <div class="kfk">KOMUNITAS FILM KUPANG</div>
-  <h1 id="namaEvent">[NAMA EVENT]</h1>
+  <img class="logo" src="img/bakatumu-header.jpg?v=7" alt="BAKATUMU">
+  <div class="tagline" id="tagline">Pemutaran Film &amp; Diskusi · 11–12 Desember 2026</div>
   <div class="ajak">Scan untuk daftar — gratis</div>
   <div id="qr"></div>
   <div class="url" id="url"></div>
   <div class="langkah">Isi nama + WA → dapat tiket QR → tunjukkan di pintu masuk</div>
 </div>
 
-<script src="vendor/qrcode.js?v=6"></script>
-<script src="js/config.js?v=6"></script>
-<script src="js/api.js?v=6"></script>
+<script src="vendor/qrcode.js?v=7"></script>
+<script src="js/config.js?v=7"></script>
+<script src="js/api.js?v=7"></script>
 <script>
 (function () {
   var url = location.href.replace(/poster\.html.*$/, '');
@@ -69,7 +71,7 @@
     for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (qr.isDark(r, k)) x.fillRect((k + m) * px, (r + m) * px, px, px);
     c.toBlob(function (b) { unduh(b, 'qr-daftar.png'); });
   };
-  api({ aksi: 'info' }).then(function (r) { if (r && r.ok && r.nama_event) document.getElementById('namaEvent').textContent = r.nama_event; }).catch(function () {});
+  api({ aksi: 'info' }).then(function (r) { if (r && r.ok && r.tagline) document.getElementById('tagline').textContent = r.tagline; }).catch(function () {});
 })();
 </script>
 </body>
