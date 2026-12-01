@@ -43,6 +43,7 @@ function onOpen() {
     .addItem('Impor GForm otomatis: MATIKAN', 'matikanImporOtomatis')
     .addItem('Perbarui laporan (RINGKASAN, PERBANDINGAN, KEHADIRAN, PER_SESI)', 'perbaruiLaporan')
     .addItem('Buat laporan untuk pihak luar (sponsor, tanpa data pribadi)', 'buatLaporanLuar')
+    .addItem('Ekspor data mentah peserta (INTERNAL, ada data pribadi)', 'eksporDataMentah')
     .addItem('Lihat PIN petugas', 'lihatPin')
     .addSeparator()
     .addItem('Mulai LIVE (sekali, sebelum link disebar)', 'mulaiLive')
@@ -982,6 +983,16 @@ function bacaFormSemua_() {
 // Membuat file Google Sheet BARU (snapshot nilai, tanpa rumus) berisi angka ringkasan + profil penonton + data anonim.
 // TANPA nama, WA, email, token. Disimpan di folder yang sama dengan Sheet ini. Sheet operasional tidak diubah.
 
+function kelompokCara_(c) {
+  c = String(c);
+  if (c === 'gform') return 'Google Form';
+  if (c === 'di tempat') return 'Daftar sendiri di tempat (QR)';
+  if (c === 'pra-acara') return 'Daftar sendiri sebelum hari H (QR)';
+  if (c === 'petugas-gform') return 'Didaftarkan petugas (mengaku daftar GForm)';
+  if (c.indexOf('petugas') === 0) return 'Didaftarkan petugas';
+  return c || '(lainnya)';
+}
+
 function median_(a) {
   a = a.filter(function (x) { return typeof x === 'number' && !isNaN(x); }).sort(function (x, y) { return x - y; });
   if (!a.length) return '';
@@ -1004,14 +1015,7 @@ function hitungLaporan_(judulP, barisP, barisS, sesi, form, mode) {
   });
   var hadir = function (tok) { return !!sesiToken[tok]; };
 
-  var kelompokCara = function (c) {
-    c = String(c);
-    if (c === 'gform') return 'Google Form';
-    if (c === 'di tempat') return 'Daftar sendiri di tempat (QR)';
-    if (c === 'pra-acara') return 'Daftar sendiri sebelum hari H (QR)';
-    if (c.indexOf('petugas') === 0) return 'Didaftarkan petugas';
-    return c || '(lainnya)';
-  };
+  var kelompokCara = kelompokCara_;
 
   var L = { mode: mode, total: peserta.length, hadir: 0, cara: {}, sesi: [], hari: [], profil: [], anonim: [], jalur: [], ditolakPersetujuan: 0 };
   peserta.forEach(function (r) {
@@ -1145,6 +1149,7 @@ function buatLaporanLuar() {
     P.getRange(r + 1, 3, n, 1).setNumberFormat('0%'); P.getRange(r + 1, 5, n, 1).setNumberFormat('0%');
     var grafik = P.newChart().setChartType(Charts.ChartType.BAR)
       .addRange(P.getRange(r, 1, n + 1, 2))
+      .setNumHeaders(1)
       .setPosition(r - 1, 7, 0, 0)
       .setOption('title', pr.label).setOption('legend', { position: 'none' })
       .setOption('width', 460).setOption('height', Math.max(160, 40 + n * 28)).build();
@@ -1186,6 +1191,79 @@ function buatLaporanLuar() {
     '<p style="color:#666">Bagikan file laporan itu (Share → Viewer) atau unduh sebagai Excel/PDF (File → Download). Jangan bagikan Sheet operasional.</p></div>')
     .setWidth(460).setHeight(240);
   ui.showModalDialog(html, 'Laporan dibuat ✅');
+}
+
+/* ---------- Ekspor data mentah (INTERNAL, untuk koordinator) ---------- */
+// File baru berisi data peserta lengkap (nama, WA, email) + status hadir. JANGAN dibagikan ke pihak luar.
+
+/** Susun baris data mentah. Murni hitung (bisa dites tanpa Sheet). */
+function susunDataMentah_(judulP, barisP, barisS, form, mode) {
+  var idx = function (k) { return judulP.indexOf(k); };
+  var kE = idx('email');
+  var isian = form.filter(function (f) { return f.kunci !== 'email' && idx(f.kunci) >= 0; });
+  var masuk = {};
+  barisS.forEach(function (r) {
+    if (String(r[10]) !== mode || (r[8] !== 'MASUK' && r[8] !== 'MANUAL')) return;
+    var m = masuk[r[2]] = masuk[r[2]] || { sesi: [], pertama: null };
+    if (m.sesi.indexOf(r[5]) < 0) m.sesi.push(r[5]);
+    var w = r[0] instanceof Date ? r[0] : null;
+    if (w && (!m.pertama || w < m.pertama)) m.pertama = w;
+  });
+  var judul = ['No', 'Nama', 'No. WA', 'Email', 'Cara daftar', 'Waktu daftar', 'Persetujuan data']
+    .concat(isian.map(function (f) { return f.label; }))
+    .concat(['Hadir', 'Sesi dihadiri', 'Check-in pertama', 'Token']);
+  var baris = [], no = 0;
+  barisP.forEach(function (r) {
+    if (String(r[9]) !== mode) return;
+    var wa = String(r[4] || ''), m = masuk[r[1]];
+    var waLokal = wa ? (wa.indexOf('62') === 0 ? '0' + wa.slice(2) : wa) : '';
+    var fmt = function (d) { return d instanceof Date ? Utilities.formatDate(d, TZ, 'yyyy-MM-dd HH:mm') : String(d || ''); };
+    baris.push([++no, String(r[2]), waLokal, kE >= 0 ? String(r[kE] || '') : '', kelompokCara_(r[7]), fmt(r[6]), String(r[8])]
+      .concat(isian.map(function (f) { return String(r[idx(f.kunci)] == null ? '' : r[idx(f.kunci)]); }))
+      .concat([m ? 'Ya' : 'Tidak', m ? m.sesi.join(', ') : '', m ? fmt(m.pertama) : '', String(r[1])]));
+  });
+  return { judul: judul, baris: baris };
+}
+
+function eksporDataMentah() {
+  var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive(), p = bacaPengaturan_(), mode = p.MODE || 'UJI';
+  var jawab = ui.alert('Ekspor data mentah peserta (INTERNAL)',
+    'Membuat file Google Sheet BARU berisi data peserta LENGKAP (nama, nomor WA, email, isian, status hadir, sesi, jam check-in) dari data mode ' + mode + '.\n\n' +
+    '⚠️ File ini berisi DATA PRIBADI. Hanya untuk tim penyelenggara. JANGAN dibagikan ke sponsor atau pihak luar (pakai "Buat laporan untuk pihak luar").\n\n' +
+    'File disimpan di folder yang sama dengan Sheet ini. Lanjut?', ui.ButtonSet.YES_NO);
+  if (jawab !== ui.Button.YES) return;
+
+  var shP = sheet_(TAB.PESERTA), shS = sheet_(TAB.SCAN);
+  var judulP = shP.getRange(1, 1, 1, shP.getLastColumn()).getValues()[0].map(String);
+  var barisP = shP.getLastRow() > 1 ? shP.getRange(2, 1, shP.getLastRow() - 1, judulP.length).getValues() : [];
+  var barisS = shS.getLastRow() > 1 ? shS.getRange(2, 1, shS.getLastRow() - 1, KOLOM.SCAN.length).getValues() : [];
+  var D = susunDataMentah_(judulP, barisP, barisS, bacaForm_(), mode);
+
+  var nama = 'Data Peserta ' + (p.NAMA_EVENT || 'Event') + ' — ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH.mm') +
+    ' (INTERNAL' + (mode !== 'LIVE' ? ', DATA UJI' : '') + ')';
+  var baru = SpreadsheetApp.create(nama);
+  try {
+    var induk = DriveApp.getFileById(ss.getId()).getParents();
+    if (induk.hasNext()) DriveApp.getFileById(baru.getId()).moveTo(induk.next());
+  } catch (e) { Logger.log('Pindah folder gagal: ' + e); }
+  var sh = baru.getSheets()[0]; sh.setName('Peserta');
+  sh.getRange(1, 1, 1, D.judul.length).setValues([D.judul]).setFontWeight('bold').setBackground('#1f2937').setFontColor('#ffffff');
+  if (D.baris.length) {
+    var rg = sh.getRange(2, 1, D.baris.length, D.judul.length);
+    rg.setNumberFormat('@'); // nomor WA tetap diawali 0
+    rg.setValues(D.baris.map(function (row) { return row.map(function (v) { return typeof v === 'number' ? v : aman_(v); }); }));
+    sh.getRange(2, 1, D.baris.length, 1).setNumberFormat('0');
+  }
+  sh.setFrozenRows(1); sh.setFrozenColumns(2);
+  sh.getRange(1, 1, Math.max(2, D.baris.length + 1), D.judul.length).createFilter(); // filter & urutkan di file ini, bukan di Sheet operasional
+  sh.autoResizeColumns(1, D.judul.length);
+  var url = baru.getUrl();
+  ui.showModalDialog(HtmlService.createHtmlOutput(
+    '<div style="font-family:system-ui,sans-serif;font-size:14px;line-height:1.5">' +
+    '<p><b>' + nama.replace(/</g, '&lt;') + '</b> sudah dibuat (' + D.baris.length + ' peserta).</p>' +
+    '<p><a href="' + url + '" target="_blank" style="font-size:16px">➜ Buka data</a></p>' +
+    '<p style="color:#b91c1c"><b>Berisi data pribadi.</b> Hanya untuk tim penyelenggara; jangan dibagikan ke pihak luar. Boleh difilter/diurutkan/diunduh (Excel) dengan bebas — Sheet operasional tidak terpengaruh.</p></div>')
+    .setWidth(460).setHeight(230), 'Data mentah dibuat');
 }
 
 /* ===================== SANDBOX ===================== */
