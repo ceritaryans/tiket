@@ -42,6 +42,7 @@ function onOpen() {
     .addItem('Impor GForm otomatis: NYALAKAN (tiap 30 menit sampai GForm tutup)', 'nyalakanImporOtomatis')
     .addItem('Impor GForm otomatis: MATIKAN', 'matikanImporOtomatis')
     .addItem('Perbarui laporan (RINGKASAN, PERBANDINGAN, KEHADIRAN, PER_SESI)', 'perbaruiLaporan')
+    .addItem('Buat laporan untuk pihak luar (sponsor, tanpa data pribadi)', 'buatLaporanLuar')
     .addItem('Lihat PIN petugas', 'lihatPin')
     .addSeparator()
     .addItem('Mulai LIVE (sekali, sebelum link disebar)', 'mulaiLive')
@@ -975,6 +976,216 @@ function bacaFormSemua_() {
   return sh.getRange(2, 1, sh.getLastRow() - 1, 3).getDisplayValues().map(function (r) {
     return { kunci: String(r[0]).trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 30), tipe: String(r[2]).trim() };
   }).filter(function (f) { return f.kunci; });
+}
+
+/* ===================== LAPORAN UNTUK PIHAK LUAR ===================== */
+// Membuat file Google Sheet BARU (snapshot nilai, tanpa rumus) berisi angka ringkasan + profil penonton + data anonim.
+// TANPA nama, WA, email, token. Disimpan di folder yang sama dengan Sheet ini. Sheet operasional tidak diubah.
+
+function median_(a) {
+  a = a.filter(function (x) { return typeof x === 'number' && !isNaN(x); }).sort(function (x, y) { return x - y; });
+  if (!a.length) return '';
+  var m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+
+/** Kumpulkan semua angka laporan dari PESERTA + SCAN untuk satu mode. Murni hitung (bisa dites tanpa Sheet). */
+function hitungLaporan_(judulP, barisP, barisS, sesi, form, mode) {
+  var idx = function (k) { return judulP.indexOf(k); };
+  var peserta = barisP.filter(function (r) { return String(r[9]) === mode; });
+  var scan = barisS.filter(function (r) { return String(r[10]) === mode; });
+  var hadirStatus = function (r) { return r[8] === 'MASUK' || r[8] === 'MANUAL'; };
+
+  var sesiToken = {}, tanggalSesi = {};
+  sesi.forEach(function (s) { tanggalSesi[s.kode] = s.tanggal; });
+  scan.forEach(function (r) {
+    if (!hadirStatus(r)) return;
+    (sesiToken[r[2]] = sesiToken[r[2]] || {})[r[5]] = true;
+  });
+  var hadir = function (tok) { return !!sesiToken[tok]; };
+
+  var kelompokCara = function (c) {
+    c = String(c);
+    if (c === 'gform') return 'Google Form';
+    if (c === 'di tempat') return 'Daftar sendiri di tempat (QR)';
+    if (c === 'pra-acara') return 'Daftar sendiri sebelum hari H (QR)';
+    if (c.indexOf('petugas') === 0) return 'Didaftarkan petugas';
+    return c || '(lainnya)';
+  };
+
+  var L = { mode: mode, total: peserta.length, hadir: 0, cara: {}, sesi: [], hari: [], profil: [], anonim: [], jalur: [], ditolakPersetujuan: 0 };
+  peserta.forEach(function (r) {
+    var k = kelompokCara(r[7]), h = hadir(r[1]);
+    var c = L.cara[k] = L.cara[k] || { daftar: 0, hadir: 0 };
+    c.daftar++; if (h) { c.hadir++; L.hadir++; }
+  });
+
+  sesi.forEach(function (s) {
+    var n = 0;
+    Object.keys(sesiToken).forEach(function (t) { if (sesiToken[t][s.kode]) n++; });
+    L.sesi.push([s.kode, s.nama, s.tanggal, s.jam_mulai, n]);
+  });
+  var tanggal = [];
+  sesi.forEach(function (s) { if (tanggal.indexOf(s.tanggal) < 0) tanggal.push(s.tanggal); });
+  tanggal.forEach(function (tg) {
+    var n = 0;
+    Object.keys(sesiToken).forEach(function (t) {
+      if (Object.keys(sesiToken[t]).some(function (k) { return tanggalSesi[k] === tg; })) n++;
+    });
+    L.hari.push([tg, n]);
+  });
+
+  // Profil per isian pilihan (lokasi, usia, gender, …). Jawaban di luar daftar pilihan dikumpulkan apa adanya.
+  form.filter(function (f) { return f.tipe === 'pilihan' && idx(f.kunci) >= 0; }).forEach(function (f) {
+    var c = idx(f.kunci), hit = {}, urut = f.pilihan.slice();
+    peserta.forEach(function (r) {
+      var v = String(r[c] == null ? '' : r[c]).trim() || '(tidak diisi)';
+      if (urut.indexOf(v) < 0) urut.push(v);
+      var o = hit[v] = hit[v] || { daftar: 0, hadir: 0 };
+      o.daftar++; if (hadir(r[1])) o.hadir++;
+    });
+    var baris = urut.filter(function (v) { return hit[v]; }).map(function (v) { return [v, hit[v].daftar, hit[v].hadir]; });
+    if (baris.length) L.profil.push({ label: f.label, baris: baris });
+  });
+
+  // Data anonim: tanpa nama/WA/email/token/isian teks bebas. Peserta yang menolak persetujuan tidak dimasukkan.
+  var kolomPilihan = form.filter(function (f) { return f.tipe === 'pilihan' && idx(f.kunci) >= 0; });
+  L.anonimJudul = ['no', 'cara_daftar', 'tanggal_daftar', 'hadir', 'jumlah_sesi_hadir'].concat(kolomPilihan.map(function (f) { return f.label; }));
+  var no = 0;
+  peserta.forEach(function (r) {
+    var setuju = String(r[8]).trim();
+    if (setuju && setuju !== 'Y' && setuju !== 'GFORM') { L.ditolakPersetujuan++; return; }
+    var w = r[6] instanceof Date ? Utilities.formatDate(r[6], TZ, 'yyyy-MM-dd') : String(r[6]).slice(0, 10);
+    var ss = sesiToken[r[1]] ? Object.keys(sesiToken[r[1]]).length : 0;
+    L.anonim.push([++no, kelompokCara(r[7]), w, ss ? 'Ya' : 'Tidak', ss].concat(kolomPilihan.map(function (f) { return String(r[idx(f.kunci)] || ''); })));
+  });
+
+  // Efisiensi check-in per jalur (sama dengan tab PERBANDINGAN)
+  var caraTok = {};
+  peserta.forEach(function (r) { caraTok[r[1]] = String(r[7]); });
+  [['Scan QR (kamera)', function (r) { return r[11] === 'kamera'; }],
+   ['Cari nama · pendaftar Google Form', function (r) { return r[11] === 'cari' && caraTok[r[2]] === 'gform'; }],
+   ['Cari nama · lainnya', function (r) { return r[11] === 'cari' && caraTok[r[2]] !== 'gform'; }],
+   ['Didaftarkan petugas', function (r) { return r[11] === 'daftar'; }]].forEach(function (j) {
+    var rs = scan.filter(function (r) { return hadirStatus(r) && j[1](r); });
+    var durasi = median_(rs.map(function (r) { return r[12] === '' ? NaN : Number(r[12]); }));
+    var jeda = median_(rs.map(function (r) { var x = Number(r[13]); return r[13] !== '' && x > 0 && x <= 120000 ? x : NaN; }));
+    L.jalur.push([j[0], rs.length, durasi === '' ? '-' : Math.round(durasi / 100) / 10, jeda === '' ? '-' : Math.round(jeda / 100) / 10]);
+  });
+  return L;
+}
+
+function buatLaporanLuar() {
+  var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive(), p = bacaPengaturan_(), mode = p.MODE || 'UJI';
+  var jawab = ui.alert('Buat laporan untuk pihak luar',
+    'Membuat file Google Sheet BARU berisi ringkasan, profil penonton (tabel + grafik), dan data anonim ' +
+    '(TANPA nama, WA, email, token) dari data mode ' + mode + '.\n\n' +
+    'File disimpan di folder yang sama dengan Sheet ini. Sheet ini tidak berubah.' +
+    (mode !== 'LIVE' ? '\n\n⚠️ Mode masih UJI: laporan berisi data percobaan.' : '') + '\n\nLanjut?', ui.ButtonSet.YES_NO);
+  if (jawab !== ui.Button.YES) return;
+
+  var shP = sheet_(TAB.PESERTA), shS = sheet_(TAB.SCAN);
+  var judulP = shP.getRange(1, 1, 1, shP.getLastColumn()).getValues()[0].map(String);
+  var barisP = shP.getLastRow() > 1 ? shP.getRange(2, 1, shP.getLastRow() - 1, judulP.length).getValues() : [];
+  var barisS = shS.getLastRow() > 1 ? shS.getRange(2, 1, shS.getLastRow() - 1, KOLOM.SCAN.length).getValues() : [];
+  var L = hitungLaporan_(judulP, barisP, barisS, bacaSesi_(), bacaForm_(), mode);
+
+  var acara = p.NAMA_EVENT || 'Event';
+  var nama = 'Laporan ' + acara + ' — ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH.mm') + (mode !== 'LIVE' ? ' (DATA UJI)' : '');
+  var baru = SpreadsheetApp.create(nama);
+  try {
+    var induk = DriveApp.getFileById(ss.getId()).getParents();
+    if (induk.hasNext()) DriveApp.getFileById(baru.getId()).moveTo(induk.next());
+  } catch (e) { Logger.log('Pindah folder gagal: ' + e); }
+
+  var kepala = function (rg) { rg.setFontWeight('bold').setBackground('#1f2937').setFontColor('#ffffff'); return rg; };
+  var subjudul = function (sh, r, t) { sh.getRange(r, 1).setValue(t).setFontWeight('bold').setFontSize(12); };
+
+  /* --- Ringkasan --- */
+  var R = baru.getSheets()[0]; R.setName('Ringkasan');
+  R.getRange('A1').setValue('Laporan ' + acara).setFontSize(18).setFontWeight('bold');
+  R.getRange('A2').setValue((p.TAGLINE || '') + ' · Komunitas Film Kupang').setFontColor('#6b7280');
+  R.getRange('A3').setValue('Dibuat ' + Utilities.formatDate(new Date(), TZ, 'd MMM yyyy HH:mm') + ' WITA · data mode ' + mode +
+    ' · tanpa data pribadi (nama, WA, email).').setFontColor('#6b7280').setFontStyle('italic');
+  var r = 5;
+  subjudul(R, r++, 'Angka utama');
+  var utama = [['Total pendaftar', L.total], ['Hadir (orang unik)', L.hadir], ['% hadir', L.total ? L.hadir / L.total : 0]];
+  R.getRange(r, 1, utama.length, 2).setValues(utama); R.getRange(r + 2, 2).setNumberFormat('0%'); r += utama.length + 1;
+
+  subjudul(R, r++, 'Per cara daftar');
+  kepala(R.getRange(r, 1, 1, 4).setValues([['Cara daftar', 'Pendaftar', 'Hadir', '% hadir']])); r++;
+  var cara = Object.keys(L.cara).map(function (k) { var c = L.cara[k]; return [k, c.daftar, c.hadir, c.daftar ? c.hadir / c.daftar : 0]; });
+  if (cara.length) { R.getRange(r, 1, cara.length, 4).setValues(cara); R.getRange(r, 4, cara.length, 1).setNumberFormat('0%'); r += cara.length; }
+  r++;
+
+  subjudul(R, r++, 'Kehadiran per sesi');
+  kepala(R.getRange(r, 1, 1, 5).setValues([['Kode', 'Sesi', 'Tanggal', 'Jam', 'Hadir']])); r++;
+  if (L.sesi.length) { R.getRange(r, 1, L.sesi.length, 5).setValues(L.sesi); R.getRange(r, 1, L.sesi.length, 4).setNumberFormat('@'); r += L.sesi.length; }
+  r++;
+  subjudul(R, r++, 'Hadir per hari (orang unik)');
+  kepala(R.getRange(r, 1, 1, 2).setValues([['Tanggal', 'Hadir']])); r++;
+  if (L.hari.length) { R.getRange(r, 1, L.hari.length, 2).setValues(L.hari); R.getRange(r, 1, L.hari.length, 1).setNumberFormat('@'); r += L.hari.length; }
+  r++;
+  subjudul(R, r++, 'Efisiensi check-in di pintu (median, detik)');
+  kepala(R.getRange(r, 1, 1, 4).setValues([['Jalur', 'Check-in', 'Lama dilayani petugas', 'Jeda antar-orang saat antre']])); r++;
+  R.getRange(r, 1, L.jalur.length, 4).setValues(L.jalur); r += L.jalur.length;
+  R.setColumnWidth(1, 280); R.setColumnWidths(2, 4, 130);
+
+  /* --- Profil penonton (tabel + grafik) --- */
+  var P = baru.insertSheet('Profil Penonton');
+  P.getRange('A1').setValue('Profil penonton · ' + acara).setFontSize(16).setFontWeight('bold');
+  r = 3;
+  L.profil.forEach(function (pr) {
+    subjudul(P, r++, pr.label);
+    kepala(P.getRange(r, 1, 1, 5).setValues([['Jawaban', 'Pendaftar', '% pendaftar', 'Hadir', '% dari yang hadir']]));
+    var n = pr.baris.length, totD = 0, totH = 0;
+    pr.baris.forEach(function (b) { totD += b[1]; totH += b[2]; });
+    P.getRange(r + 1, 1, n, 5).setValues(pr.baris.map(function (b) { return [b[0], b[1], totD ? b[1] / totD : 0, b[2], totH ? b[2] / totH : 0]; }));
+    P.getRange(r + 1, 1, n, 1).setNumberFormat('@');
+    P.getRange(r + 1, 3, n, 1).setNumberFormat('0%'); P.getRange(r + 1, 5, n, 1).setNumberFormat('0%');
+    var grafik = P.newChart().setChartType(Charts.ChartType.BAR)
+      .addRange(P.getRange(r, 1, n + 1, 2))
+      .setPosition(r - 1, 7, 0, 0)
+      .setOption('title', pr.label).setOption('legend', { position: 'none' })
+      .setOption('width', 460).setOption('height', Math.max(160, 40 + n * 28)).build();
+    P.insertChart(grafik);
+    r += Math.max(n + 3, Math.ceil((40 + n * 28) / 21) + 2);
+  });
+  P.setColumnWidth(1, 260); P.setColumnWidths(2, 4, 110);
+
+  /* --- Data anonim --- */
+  var D = baru.insertSheet('Data Anonim');
+  kepala(D.getRange(1, 1, 1, L.anonimJudul.length).setValues([L.anonimJudul]));
+  if (L.anonim.length) {
+    D.getRange(2, 1, L.anonim.length, L.anonimJudul.length).setNumberFormat('@');
+    D.getRange(2, 1, L.anonim.length, L.anonimJudul.length).setValues(L.anonim.map(function (row) { return row.map(function (v) { return typeof v === 'number' ? v : aman_(v); }); }));
+  }
+  D.setFrozenRows(1);
+
+  /* --- Catatan --- */
+  var C = baru.insertSheet('Catatan');
+  C.getRange(1, 1, 8, 1).setValues([
+    ['Catatan laporan'],
+    ['• Snapshot nilai saat laporan dibuat; tidak ikut berubah kalau data bertambah. Buat ulang dari menu Ticketing untuk angka terbaru.'],
+    ['• Hadir = tercatat masuk (scan QR atau check-in manual) minimal di satu sesi. Keluar-masuk di sesi yang sama tidak dihitung dobel.'],
+    ['• % hadir = hadir ÷ pendaftar. Pendaftar Google Form mendaftar jauh hari, jadi wajar tingkat hadirnya berbeda dari pendaftar di tempat.'],
+    ['• Efisiensi: "lama dilayani" = dari petugas mulai mengetik sampai check-in; "jeda antar-orang" = selang antar-check-in di HP yang sama saat antre (≤ 2 menit).'],
+    ['• Data Anonim tidak memuat nama, nomor WA, email, token, maupun isian teks bebas. ' + (L.ditolakPersetujuan ? L.ditolakPersetujuan + ' peserta yang tidak menyetujui penggunaan data tidak dimasukkan ke Data Anonim.' : '')],
+    ['• Sumber: sistem ticketing QR Komunitas Film Kupang (komunitasfilmkupang.github.io).'],
+    ['• Jangan menambahkan data pribadi ke file ini sebelum dibagikan ke pihak luar.']
+  ]);
+  C.getRange('A1').setFontWeight('bold').setFontSize(14); C.setColumnWidth(1, 900); C.getRange('A2:A8').setWrap(true);
+  baru.setActiveSheet(R);
+
+  var url = baru.getUrl();
+  var html = HtmlService.createHtmlOutput(
+    '<div style="font-family:system-ui,sans-serif;font-size:14px;line-height:1.5">' +
+    '<p><b>' + nama.replace(/</g, '&lt;') + '</b> sudah dibuat di folder yang sama dengan Sheet ini.</p>' +
+    '<p>' + L.total + ' pendaftar · ' + L.hadir + ' hadir · ' + L.profil.length + ' tabel profil · ' + L.anonim.length + ' baris data anonim.</p>' +
+    '<p><a href="' + url + '" target="_blank" style="font-size:16px">➜ Buka laporan</a></p>' +
+    '<p style="color:#666">Bagikan file laporan itu (Share → Viewer) atau unduh sebagai Excel/PDF (File → Download). Jangan bagikan Sheet operasional.</p></div>')
+    .setWidth(460).setHeight(240);
+  ui.showModalDialog(html, 'Laporan dibuat ✅');
 }
 
 /* ===================== SANDBOX ===================== */
