@@ -45,7 +45,7 @@ Pendaftar lewat Google Form yang sudah beredar tetap pakai GForm; tiket QR dipak
 - Tab **PERBANDINGAN**: waktu di meja per jalur, statistik data GForm (dobel, WA kosong/tidak valid, show-up rate), tiket QR, kedatangan per jam per jalur.
 
 ## Retensi data
-`PENGATURAN → HAPUS_DATA_PADA` (default 2027-03-01): trigger harian `cekRetensiData` (dipasang otomatis oleh Setup / Mulai LIVE / impor GForm otomatis) menganonimkan nama, WA, email, isian teks bebas, nama di SCAN, nama petugas, mengosongkan ARSIP_UJI & GFORM. Angka laporan tetap. Manual: menu *Hapus data pribadi SEKARANG*. Sheet respons GForm milik pemilik form tidak ikut.
+`PENGATURAN → HAPUS_DATA_PADA` (default kosong = nonaktif; data disimpan untuk evaluasi). Kalau diisi tanggal: trigger harian `cekRetensiData` (dipasang otomatis oleh Setup / Mulai LIVE / impor GForm otomatis) menganonimkan nama, WA, email, isian teks bebas, nama di SCAN, nama petugas, mengosongkan ARSIP_UJI & GFORM. Angka laporan tetap. Manual: menu *Hapus data pribadi SEKARANG*. Sheet respons GForm milik pemilik form tidak ikut.
 
 ## Branding
 `img/bakatumu-header.jpg` = header GForm panitia (1200×300). Teks event dari `PENGATURAN → NAMA_EVENT` / `TAGLINE`. Warna di `css/tiket.css` (`--aksen` pink logo).

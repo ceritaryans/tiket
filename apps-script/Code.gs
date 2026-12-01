@@ -875,13 +875,14 @@ function imporGformTulis_(baris, peta, mode) {
   return { ok: true, stat: st };
 }
 
-/* ===================== RETENSI DATA (janji GForm: dihapus ≤ 90 hari setelah acara) ===================== */
-// Trigger harian "cekRetensiData" dipasang otomatis (oleh Setup, Mulai LIVE, dan impor GForm otomatis).
-// Pada tanggal PENGATURAN → HAPUS_DATA_PADA: data pribadi dianonimkan; angka laporan tetap ada.
+/* ===================== RETENSI DATA (opsional) ===================== */
+// Default NONAKTIF (HAPUS_DATA_PADA kosong): data disimpan untuk evaluasi sistem.
+// Kalau PENGATURAN → HAPUS_DATA_PADA diisi tanggal: trigger harian "cekRetensiData" (dipasang otomatis oleh Setup,
+// Mulai LIVE, impor GForm otomatis) menganonimkan data pribadi pada tanggal itu; angka laporan tetap ada.
 
 var PENGATURAN_BARU = [
   ['TAGLINE', 'Pemutaran Film & Diskusi · 11–12 Desember 2026', 'Teks kecil di bawah nama event (halaman daftar, tiket, poster)'],
-  ['HAPUS_DATA_PADA', '2027-03-01', 'Data pribadi dianonimkan OTOMATIS pada tanggal ini (janji di GForm: dihapus ≤ 90 hari setelah acara 12 Des = 12 Mar 2027). Kosongkan = nonaktif.'],
+  ['HAPUS_DATA_PADA', '', 'KOSONG = data TIDAK dihapus otomatis (dipakai untuk evaluasi sistem). Isi tanggal YYYY-MM-DD kalau nanti mau dianonimkan otomatis.'],
   ['DATA_DIHAPUS', '', 'Diisi script saat data pribadi sudah dianonimkan']
 ];
 
