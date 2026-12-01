@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#15121c">
 <meta name="robots" content="noindex">
 <title>Scanner · BAKATUMU</title>
-<link rel="stylesheet" href="css/tiket.css?v=7">
+<link rel="stylesheet" href="css/tiket.css?v=10">
 <style>
   #sesiAktif { margin: 0 -16px; padding: 14px 16px; text-align: center; color: #fff; }
   #sesiAktif .kode { font-size: 14px; opacity: .85; letter-spacing: 1px; }
@@ -34,7 +34,7 @@
 
 <!-- Layar PIN -->
 <section id="layarPin">
-  <div class="header-acara"><img src="img/bakatumu-header.jpg?v=7" alt="BAKATUMU" width="1200" height="300"></div>
+  <div class="header-acara"><img src="img/bakatumu-header.jpg?v=10" alt="BAKATUMU" width="1200" height="300"></div>
   <h1>Scanner Petugas</h1>
   <p class="sub" id="namaEvent"></p>
   <form id="formPin" class="kartu">
@@ -98,10 +98,10 @@
 
 <div id="overlay" class="sembunyi"></div>
 
-<script src="vendor/jsQR.js?v=7"></script>
-<script src="js/config.js?v=7"></script>
-<script src="js/api.js?v=7"></script>
-<script src="js/kamera.js?v=9"></script>
+<script src="vendor/jsQR.js?v=10"></script>
+<script src="js/config.js?v=10"></script>
+<script src="js/api.js?v=10"></script>
+<script src="js/kamera.js?v=10"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -133,6 +133,7 @@
     if (!r || !r.ok) throw new Error((r && r.pesan) || 'Gagal memuat info');
     info = r;
     if (r.mode !== 'LIVE') $('bannerUji').classList.remove('sembunyi');
+    if (window.TIKET_UJI) $('bannerUji').textContent = 'SCANNER UJI — bukan scanner acara asli (data dicatat sebagai uji)';
     $('namaEvent').textContent = r.nama_event || '';
     return r;
   }).catch(function (e) { $('galatPin').textContent = 'Tidak bisa menghubungi server: ' + e.message; throw e; });

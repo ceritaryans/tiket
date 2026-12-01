@@ -56,3 +56,7 @@ Setiap mengubah file di `js/`, `css/`, `vendor/`: naikkan `?v=N` di semua tag `<
 
 ## Belum dibuat
 Antrean kirim offline, LOG_ERROR, banner peringatan tidak cocok jadwal, tombol catat kendala, kuota.
+
+## Link uji vs link resmi
+- **Repo ini = link uji permanen** `ceritaryans.github.io/tiket`: `js/config.js` punya `TIKET_UJI = true` → server selalu mencatat sebagai UJI (walau Sheet LIVE). Banner "LINK UJI" + link ke situs resmi.
+- **Link resmi** `komunitasfilmkupang.github.io/<event>/` (repo `komunitasfilmkupang/komunitasfilmkupang.github.io`, lokal di `../kfk-web.nosync`). Terbitkan dari sini: `./terbitkan.sh bakatumu`, lalu commit + push di folder situs.

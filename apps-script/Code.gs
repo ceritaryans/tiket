@@ -25,6 +25,11 @@ var KOLOM = {
 };
 var ALFABET_TOKEN = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // tanpa 0/O/1/I/L
 
+// Link uji (ceritaryans.github.io/tiket) mengirim uji:true → data SELALU bertanda UJI, walau Sheet sudah LIVE.
+// Diset per permintaan di doPost; menu & trigger tidak terpengaruh (null).
+var MODE_PAKSA = null;
+function modeAktif_(p) { return MODE_PAKSA || (p && p.MODE) || 'UJI'; }
+
 /* ===================== MENU ===================== */
 
 function onOpen() {
@@ -289,6 +294,7 @@ function doGet() {
 function doPost(e) {
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    MODE_PAKSA = req.uji === true ? 'UJI' : null;
     var aksi = req.aksi;
     if (aksi === 'info') return json_(info_());
     if (aksi === 'daftar') return json_(daftar_(req));
@@ -313,7 +319,7 @@ function info_() {
     ok: true,
     nama_event: p.NAMA_EVENT || '',
     tagline: p.TAGLINE || '',
-    mode: p.MODE || 'UJI',
+    mode: modeAktif_(p),
     teks_persetujuan: p.TEKS_PERSETUJUAN || '',
     buka_pintu_menit: Number(p.BUKA_PINTU_MENIT) || 30,
     sesi: bacaSesi_(),
@@ -434,7 +440,7 @@ function angkaUkur_(v, maks) {
 function simpanPeserta_(nama, wa, caraPaksa, tambahan, durasiIsi) {
   tambahan = tambahan || {};
   var p = bacaPengaturan_();
-  var mode = p.MODE || 'UJI';
+  var mode = modeAktif_(p);
   var sh = sheet_(TAB.PESERTA);
   var nn = namaNormal_(nama);
   var data = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, KOLOM.PESERTA.length).getValues() : [];
@@ -513,7 +519,7 @@ function cari_(req) {
   var qn = namaNormal_(q), qe = q.toLowerCase().replace(/\s+/g, '');
   if (!pakaiWa && qe.length < 3) return { ok: false, pesan: 'Ketik minimal 3 huruf (nama / email) atau 3–4 angka terakhir WA.' };
 
-  var mode = bacaPengaturan_().MODE || 'UJI', sesi = String(req.sesi || '');
+  var mode = modeAktif_(bacaPengaturan_()), sesi = String(req.sesi || '');
   var shP = sheet_(TAB.PESERTA), cocok = [];
   if (shP.getLastRow() < 2) return { ok: true, hasil: [] };
   var judulP = shP.getRange(1, 1, 1, shP.getLastColumn()).getValues()[0].map(String);
@@ -576,7 +582,7 @@ function daftarPetugas_(req) {
 function catatScan_(token, sesiDipilih, scanId, perangkat, now, manual, ukur) {
   ukur = ukur || { jalur: manual ? 'cari' : 'kamera', durasi_ms: '', jeda_ms: '' };
   var p = bacaPengaturan_();
-  var mode = p.MODE || 'UJI';
+  var mode = modeAktif_(p);
   var daftarSesi = bacaSesi_();
   var sesiValid = daftarSesi.some(function (s) { return s.kode === sesiDipilih; });
   if (!sesiValid) return { ok: false, pesan: 'Sesi "' + sesiDipilih + '" tidak ada di tab SESI.' };

@@ -12,6 +12,7 @@
     });
   }
   window.api = function (data) {
+    if (window.TIKET_UJI) data.uji = true; // link uji: server selalu mencatat sebagai UJI
     if (!window.TIKET_API || window.TIKET_API.indexOf('https://') !== 0) {
       return Promise.reject(new Error('URL server belum diisi (js/config.js).'));
     }
