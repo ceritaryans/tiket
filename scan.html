@@ -70,8 +70,9 @@
   </form>
 
   <form id="formCari" class="kartu">
-    <label for="qCari" style="margin-top:0">Cari manual (QR hilang / HP mati)</label>
-    <input id="qCari" type="text" autocomplete="off" placeholder="Nama, 4 angka akhir WA, atau email">
+    <label for="qCari" style="margin-top:0">Cari manual (slip GForm / QR hilang / HP mati)</label>
+    <input id="qCari" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Email, nama, atau 4 angka akhir WA">
+    <p class="kecil" style="margin:6px 0 0">Laptop: ketik → <b>Enter</b> (cari) → <b>Enter</b> (check-in hasil teratas) → <b>Enter</b> (konfirmasi) → langsung slip berikutnya.</p>
     <button type="submit" class="sekunder">Cari</button>
     <ul class="riwayat" id="hasilCari"></ul>
   </form>
@@ -248,7 +249,11 @@
   }
 
   function kirim(data, label, jalur) {
-    if (sibuk || !$('overlay').classList.contains('sembunyi')) return;
+    if (sibuk) return;
+    if (!$('overlay').classList.contains('sembunyi')) {
+      if (jalur === 'kamera') return;  // kamera: tunggu layar hasil hilang dulu
+      tutupOverlay();                   // input manual: langsung lanjut ke berikutnya
+    }
     var now = Date.now();
     if (data.token) terakhir[data.token] = now;
     sibuk = true;
@@ -285,18 +290,19 @@
       r.hasil.forEach(function (h) {
         var li = document.createElement('li');
         var t = document.createElement('span');
-        t.textContent = h.nama + ' · ' + (h.wa_masked !== '-' ? h.wa_masked : (h.email_masked || '-')) +
-          (h.cara === 'gform' ? ' · GForm' : '') + (h.sudah ? ' · ✓ sudah masuk sesi ini' : '');
+        var kontak = [h.email_masked, h.wa_masked !== '-' ? h.wa_masked : ''].filter(String).join(' · ') || '-';
+        t.textContent = h.nama + ' · ' + kontak + (h.cara === 'gform' ? ' · GForm' : '') + (h.sudah ? ' · ✓ sudah masuk sesi ini' : '');
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'sekunder'; b.textContent = 'Check-in';
         b.style.cssText = 'width:auto;margin:0;padding:8px 12px;font-size:15px';
         b.onclick = function () {
-          if (!confirm('Check-in ' + h.nama + ' (' + (h.wa_masked !== '-' ? h.wa_masked : (h.email_masked || '-')) + ') ke sesi ' + sesiKini + '?')) return;
+          if (!confirm('Check-in ' + h.nama + ' (' + kontak + ') ke sesi ' + sesiKini + '?')) { $('qCari').focus(); return; }
           prosesToken(h.token, 'cari');
-          ul.innerHTML = ''; $('qCari').value = '';
+          ul.innerHTML = ''; $('qCari').value = ''; $('qCari').focus();
         };
         li.appendChild(t); li.appendChild(b); ul.appendChild(li);
       });
+      var pertama = ul.querySelector('button'); if (pertama) pertama.focus(); // Enter = check-in hasil teratas
     }).catch(function (e) { ul.innerHTML = ''; var li = document.createElement('li'); li.className = 'kecil'; li.textContent = e.message; ul.appendChild(li); });
   });
 
@@ -317,7 +323,7 @@
       bunyi('hijau'); tampilOverlay('#15803d', '🟢', 'MASUK', r.nama, sesiTeks + (manual ? ' · input manual' : ''), 2200);
     } else if (r.status === 'MANUAL') {
       bunyi('hijau'); tampilOverlay('#1d4ed8', '🔵', 'MANUAL', r.nama,
-        sesiTeks + ' · ' + (jalur === 'daftar' ? 'didaftarkan petugas · token ' + r.token : 'check-in lewat cari nama'), 3500);
+        sesiTeks + ' · ' + (jalur === 'daftar' ? 'didaftarkan petugas · token ' + r.token : 'check-in lewat cari manual'), jalur === 'cari' ? 1500 : 3500);
     } else if (r.status === 'SUDAH MASUK') {
       bunyi('kuning'); tampilOverlay('#a16207', '🟡', 'SUDAH MASUK', r.nama, sesiTeks + (r.pertama_masuk ? ' · pertama ' + r.pertama_masuk : '') + ' · boleh masuk, tidak dihitung dobel', 3000);
     } else {

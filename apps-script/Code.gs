@@ -502,32 +502,41 @@ function ukurDari_(req, jalurPaksa) {
 
 /* ---------- CARI MANUAL (petugas) ---------- */
 
-/** q = nama (min 3 huruf) atau digit akhir WA (min 3 angka). Maks 5 hasil, WA tersamar. */
+/** Satu kotak cari: angka → digit akhir WA (min 3); teks → nama ATAU email (min 3 huruf, tanpa perlu "@").
+ *  Maks 6 hasil, diurutkan: email persis / diawali kata kunci dulu, lalu nama diawali, lalu sisanya. WA & email tersamar. */
 function cari_(req) {
   var pin = cekPin_(req.pin);
   if (!pin.ok) return pin;
   var q = String(req.q || '').trim();
   var digit = q.replace(/\D/g, '');
   var pakaiWa = /^[\d\s+\-]+$/.test(q) && digit.length >= 3;
-  var pakaiEmail = q.indexOf('@') >= 0 && q.length >= 4;
-  var qn = namaNormal_(q), qe = q.toLowerCase();
-  if (!pakaiWa && !pakaiEmail && qn.length < 3) return { ok: false, pesan: 'Ketik minimal 3 huruf nama, 3–4 angka terakhir WA, atau email.' };
+  var qn = namaNormal_(q), qe = q.toLowerCase().replace(/\s+/g, '');
+  if (!pakaiWa && qe.length < 3) return { ok: false, pesan: 'Ketik minimal 3 huruf (nama / email) atau 3–4 angka terakhir WA.' };
 
   var mode = bacaPengaturan_().MODE || 'UJI', sesi = String(req.sesi || '');
-  var shP = sheet_(TAB.PESERTA), hasil = [];
+  var shP = sheet_(TAB.PESERTA), cocok = [];
   if (shP.getLastRow() < 2) return { ok: true, hasil: [] };
   var judulP = shP.getRange(1, 1, 1, shP.getLastColumn()).getValues()[0].map(String);
   var kE = judulP.indexOf('email');
   var dp = shP.getRange(2, 1, shP.getLastRow() - 1, Math.max(KOLOM.PESERTA.length, kE + 1)).getValues();
-  for (var i = 0; i < dp.length && hasil.length < 5; i++) {
+  for (var i = 0; i < dp.length; i++) {
     var r = dp[i];
     if (String(r[9]) !== mode) continue;
-    var em = kE >= 0 ? String(r[kE]).toLowerCase() : '';
-    var cocok = pakaiEmail ? (em && em.indexOf(qe) >= 0)
-      : pakaiWa ? String(r[4]).slice(-digit.length) === digit
-      : String(r[3]).indexOf(qn) >= 0;
-    if (cocok) hasil.push({ token: r[1], nama: r[2], wa_masked: r[5], email_masked: maskEmail_(em), cara: String(r[7]) });
+    var em = kE >= 0 ? String(r[kE]).toLowerCase().trim() : '', nn = String(r[3]), skor = -1;
+    if (pakaiWa) {
+      if (String(r[4]).slice(-digit.length) === digit) skor = 0;
+    } else {
+      if (em && em === qe) skor = 0;
+      else if (em && em.indexOf(qe) === 0) skor = 1;
+      else if (qn && nn.indexOf(qn) === 0) skor = 2;
+      else if (qn && (' ' + nn).indexOf(' ' + qn) >= 0) skor = 3;
+      else if (em && em.indexOf(qe) >= 0) skor = 4;
+      else if (qn && qn.length >= 3 && nn.indexOf(qn) >= 0) skor = 5;
+    }
+    if (skor >= 0) cocok.push({ skor: skor, token: r[1], nama: r[2], wa_masked: r[5], email_masked: maskEmail_(em), cara: String(r[7]) });
   }
+  cocok.sort(function (a, b) { return a.skor - b.skor; });
+  var hasil = cocok.slice(0, 6).map(function (h) { delete h.skor; return h; });
   // Tandai yang sudah masuk di sesi ini
   var shS = sheet_(TAB.SCAN);
   if (hasil.length && shS.getLastRow() > 1) {

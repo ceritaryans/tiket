@@ -40,7 +40,8 @@ Menu **Ticketing**: Setup · Isi data contoh · Reset sandbox · Impor dari GFor
 ## GForm + tiket QR (hybrid)
 Pendaftar lewat Google Form yang sudah beredar tetap pakai GForm; tiket QR dipakai on the spot.
 - Tab **GFORM**: `=IMPORTRANGE(...)` atau tempel data respons. Menu **Impor dari GForm** → PESERTA dengan `cara_daftar = gform` (boleh diulang, hanya baris baru). Kolom dikenali dari judul; salah tebak → `PENGATURAN` `GFORM_KOLOM_NAMA` / `_WA` / `_WAKTU` / `_EMAIL`. Kolom GForm lain disimpan sebagai `gf_…`.
-- Di pintu: pendaftar GForm dicari lewat **Cari manual** (nama / email / 4 angka akhir WA, bertanda *GForm*) → 🔵. Tidak ketemu → *Daftarkan di sini* + centang → `cara_daftar = petugas-gform`.
+- Hari H: pendaftar GForm mengisi **slip kertas** (`slip.html`, 8 per A4: nama, email, WA sama dengan GForm; petugas centang sesi + jam). Petugas input (laptop) mengetik di **Cari manual** (satu kotak: email / nama / 4 angka akhir WA; Enter → Enter → Enter).
+- Di pintu (lama, masih berlaku untuk kasus khusus): pendaftar GForm dicari lewat **Cari manual** (nama / email / 4 angka akhir WA, bertanda *GForm*) → 🔵. Tidak ketemu → *Daftarkan di sini* + centang → `cara_daftar = petugas-gform`.
 - SCAN mencatat `jalur` (kamera/ketik/cari/daftar), `durasi_ms` (ketikan pertama → kirim), `jeda_ms` (selang dari hasil sebelumnya di HP yang sama). PESERTA mencatat `durasi_isi_ms` (lama isi form di HP peserta).
 - Tab **PERBANDINGAN**: waktu di meja per jalur, statistik data GForm (dobel, WA kosong/tidak valid, show-up rate), tiket QR, kedatangan per jam per jalur.
 
