@@ -45,10 +45,20 @@
       video.setAttribute('playsinline', ''); video.setAttribute('muted', ''); video.muted = true;
       canvas = canvas || document.createElement('canvas');
       ctx = ctx || canvas.getContext('2d', { willReadFrequently: true });
-      return navigator.mediaDevices.getUserMedia({
+      // Batas waktu: kalau kamera tidak merespons (biasanya dipegang tab/aplikasi lain), jangan macet selamanya.
+      var habis = false;
+      var batas = new Promise(function (_, gagal) {
+        setTimeout(function () {
+          habis = true;
+          gagal(new Error('Kamera tidak merespons dalam 12 detik. Biasanya kamera masih dipakai tab lain (scanner / uji kamera) atau aplikasi lain. ' +
+            'Tutup tab & aplikasi itu, lalu reload halaman ini. Cek juga izin kamera: ikon gembok di address bar → Izin → Kamera → Izinkan.'));
+        }, 12000);
+      });
+      var buka = navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
       }).then(function (s) {
+        if (habis) { s.getTracks().forEach(function (t) { t.stop(); }); throw new Error('dibatalkan'); } // datang telat → lepas lagi
         stream = s; video.srcObject = s;
         // play() bisa "interrupted by a new load request" (AbortError) di sebagian HP → coba sekali lagi.
         return video.play().catch(function (e) {
@@ -57,7 +67,8 @@
           }
           throw e;
         });
-      }).then(pilihDetector).then(function (d) {
+      });
+      return Promise.race([buka, batas]).then(pilihDetector).then(function (d) {
         detector = d;
         clearInterval(timer);
         timer = setInterval(function () { bacaFrame(onCode); }, 150);
