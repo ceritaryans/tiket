@@ -896,6 +896,7 @@ function pindahUji_() {
 
 /* ===================== LAPORAN ===================== */
 // Semua angka di tab laporan = RUMUS (live). Script hanya menulis rumusnya.
+// Hitung unik pakai ROWS(UNIQUE(FILTER())) — COUNTUNIQUE(FILTER()) memberi 1 saat FILTER tidak menemukan apa pun.
 // Jalankan ulang (menu "Perbarui laporan") kalau tab SESI atau FORM diubah.
 
 function perbaruiLaporan() {
@@ -927,14 +928,14 @@ function perbaruiLaporan_() {
     ['• di tempat', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"di tempat")'],
     ['• lewat petugas', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"petugas*")'],
     ['• impor GForm', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"gform")'],
-    ['Nomor WA unik', '=IFERROR(COUNTUNIQUE(FILTER(PESERTA!E2:E,PESERTA!J2:J=' + MODE + ')),0)']
+    ['Nomor WA unik', '=IFERROR(ROWS(UNIQUE(FILTER(PESERTA!E2:E,PESERTA!J2:J=' + MODE + ',PESERTA!E2:E<>""))),0)']
   ];
   R.getRange(6, 1, P.length, 1).setValues(P.map(function (r) { return [r[0]]; }));
   R.getRange(6, 2, P.length, 1).setFormulas(P.map(function (r) { return [r[1]]; }));
 
   judul('A12', 'KEHADIRAN'); judul('B12', '');
   var K = [
-    ['Hadir (orang unik, semua hari)', '=IFERROR(COUNTUNIQUE(FILTER(SCAN!C2:C,SCAN!K2:K=' + MODE + ',(SCAN!I2:I="MASUK")+(SCAN!I2:I="MANUAL"))),0)'],
+    ['Hadir (orang unik, semua hari)', '=IFERROR(ROWS(UNIQUE(FILTER(SCAN!C2:C,SCAN!K2:K=' + MODE + ',(SCAN!I2:I="MASUK")+(SCAN!I2:I="MANUAL")))),0)'],
     ['Belum hadir / no-show', '=MAX(0,B6-B13)'],
     ['% hadir', '=IF(B6=0,"",B13/B6)'],
     ['Total scan', '=COUNTIFS(SCAN!K2:K,' + MODE + ')'],
@@ -966,8 +967,8 @@ function perbaruiLaporan_() {
   R.getRange('A43:B43').setValues([['tanggal', 'orang unik']]).setFontWeight('bold').setBackground('#e5e7eb');
   tulis('A44', '=IFERROR(UNIQUE(FILTER(SESI!C2:C,SESI!C2:C<>"")),"")');
   for (var d = 44; d <= 50; d++) {
-    tulis('B' + d, '=IF(A' + d + '="","",IFERROR(COUNTUNIQUE(FILTER(SCAN!C$2:C,SCAN!K$2:K=' + MODE +
-      ',(SCAN!I$2:I="MASUK")+(SCAN!I$2:I="MANUAL"),IFERROR(VLOOKUP(SCAN!F$2:F,SESI!$A$2:$C,3,FALSE),"")=A' + d + ')),0))');
+    tulis('B' + d, '=IF(A' + d + '="","",IFERROR(ROWS(UNIQUE(FILTER(SCAN!C$2:C,SCAN!K$2:K=' + MODE +
+      ',(SCAN!I$2:I="MASUK")+(SCAN!I$2:I="MANUAL"),IFERROR(VLOOKUP(SCAN!F$2:F,SESI!$A$2:$C,3,FALSE),"")=A' + d + '))),0))');
   }
 
   judul('D42', 'PENDAFTARAN PER TANGGAL'); judul('E42', '');
@@ -1033,7 +1034,7 @@ function perbaruiLaporan_() {
     .setFontWeight('bold').setFontSize(14).setBackground('#fef3c7');
   S.getRange('C1').setFormula('=IFERROR(VLOOKUP(B1,SESI!A:B,2,FALSE),"")').setFontWeight('bold');
   S.getRange('A2').setValue('Kedatangan (orang unik)');
-  S.getRange('B2').setFormula('=IFERROR(COUNTUNIQUE(FILTER(SCAN!C2:C,SCAN!F2:F=$B$1,(SCAN!I2:I="MASUK")+(SCAN!I2:I="MANUAL"),SCAN!K2:K=' + MODE + ')),0)').setFontWeight('bold');
+  S.getRange('B2').setFormula('=IFERROR(ROWS(UNIQUE(FILTER(SCAN!C2:C,SCAN!F2:F=$B$1,(SCAN!I2:I="MASUK")+(SCAN!I2:I="MANUAL"),SCAN!K2:K=' + MODE + '))),0)').setFontWeight('bold');
   S.getRange('A4:F4').setValues([['waktu scan', 'nama', 'token', 'status', 'perangkat', 'id peserta']])
     .setFontWeight('bold').setBackground('#1f2937').setFontColor('#ffffff');
   S.getRange('A5').setFormula('=IFERROR(SORT(FILTER({SCAN!A2:A,SCAN!E2:E,SCAN!C2:C,SCAN!I2:I,SCAN!J2:J,SCAN!D2:D},SCAN!F2:F=$B$1,SCAN!K2:K=' + MODE +
@@ -1100,7 +1101,7 @@ function perbandingan_(ss, MODE) {
     ['Nama kosong (dilewati)', ada ? st.nama_kosong : '-'],
     ['WA kosong', ada ? st.wa_kosong : '-'],
     ['WA tidak valid', ada ? st.wa_invalid : '-'],
-    ['Hadir (orang unik)', '=IFERROR(COUNTUNIQUE(FILTER(SCAN!$C$2:$C,' + modeS + ',' + hadir + ',' + caraScan + '="gform")),0)'],
+    ['Hadir (orang unik)', '=IFERROR(ROWS(UNIQUE(FILTER(SCAN!$C$2:$C,' + modeS + ',' + hadir + ',' + caraScan + '="gform"))),0)'],
     ['% hadir (show-up rate)', '=IF(N(B15)=0,"-",B20/B15)'],
     ['Mengaku daftar GForm tapi tidak ketemu → didaftarkan petugas', '=COUNTIFS(PESERTA!J2:J,' + MODE + ',PESERTA!H2:H,"petugas-gform")']
   ];
