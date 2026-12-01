@@ -34,6 +34,8 @@ function onOpen() {
     .addItem('Reset sandbox (pindah data UJI ke ARSIP_UJI)', 'resetSandbox')
     .addSeparator()
     .addItem('Impor dari GForm (tab GFORM → PESERTA)', 'imporGform')
+    .addItem('Impor GForm otomatis: NYALAKAN (tiap 30 menit sampai GForm tutup)', 'nyalakanImporOtomatis')
+    .addItem('Impor GForm otomatis: MATIKAN', 'matikanImporOtomatis')
     .addItem('Perbarui laporan (RINGKASAN, PERBANDINGAN, KEHADIRAN, PER_SESI)', 'perbaruiLaporan')
     .addItem('Lihat PIN petugas', 'lihatPin')
     .addSeparator()
@@ -58,7 +60,10 @@ function setup() {
     ['KUOTA_TOTAL', '', 'Kosong = tanpa batas (belum dipakai di demo)'],
     ['MODE', 'UJI', 'UJI = sandbox. LIVE belum diaktifkan di demo cut.'],
     ['TEKS_PERSETUJUAN', 'Data dipakai KFK untuk pendataan penonton [NAMA EVENT].', 'Draf'],
-    ['KOLOM_TAMBAHAN', '', 'Disiapkan, belum dipakai']
+    ['KOLOM_TAMBAHAN', '', 'Disiapkan, belum dipakai'],
+    ['GFORM_TUTUP', '', 'Jam GForm ditutup (WITA, contoh 2026-12-10 23:59). Diisi lewat menu Impor GForm otomatis.'],
+    ['GFORM_OTOMATIS', 'MATI', 'Status impor otomatis (diisi script, jangan diketik)'],
+    ['GFORM_IMPOR_TERAKHIR', '', 'Hasil impor otomatis terakhir (diisi script)']
   ];
   var ada = bacaPengaturan_();
   var tambah = awal.filter(function (r) { return !(r[0] in ada); });
@@ -689,17 +694,27 @@ function teksPeta_(peta) {
   return baris.join('\n');
 }
 
-function imporGform() {
+/** Baca tab GFORM + tebak kolom. Hasil {ok, nilai, peta} atau {ok:false, pesan}. */
+function siapkanImporGform_() {
   var sh = sheet_(TAB.GFORM);
-  if (!sh) { tampilkan_('Tab GFORM belum ada. Jalankan Ticketing → Setup dulu.'); return; }
-  if (sh.getLastRow() < 2) { tampilkan_('Tab GFORM masih kosong.\n\nIsi dulu dengan IMPORTRANGE atau tempel data respons GForm (lihat catatan di sel A1 tab GFORM).'); return; }
+  if (!sh) return { ok: false, pesan: 'Tab GFORM belum ada. Jalankan Ticketing → Setup dulu.' };
+  SpreadsheetApp.flush();
+  if (sh.getLastRow() < 2) return { ok: false, pesan: 'Tab GFORM masih kosong.\n\nIsi dulu dengan IMPORTRANGE atau tempel data respons GForm (lihat catatan di sel A1 tab GFORM).' };
   var nilai = sh.getDataRange().getValues();
+  var a1 = String(nilai[0][0]);
+  if (/^#|^loading/i.test(a1)) return { ok: false, pesan: 'IMPORTRANGE di tab GFORM belum siap (' + a1 + '). Buka tab GFORM, cek sel A1 (klik Allow access).' };
   var peta = petaGform_(nilai[0]);
   if (peta.nama < 0) {
-    tampilkan_('Kolom NAMA tidak ketemu.\n\nJudul kolom di GFORM:\n' + nilai[0].join(' | ') +
-      '\n\nIsi PENGATURAN → kunci GFORM_KOLOM_NAMA, nilai = judul kolom nama yang benar, lalu ulangi.');
-    return;
+    return { ok: false, pesan: 'Kolom NAMA tidak ketemu.\n\nJudul kolom di GFORM:\n' + nilai[0].join(' | ') +
+      '\n\nIsi PENGATURAN → kunci GFORM_KOLOM_NAMA, nilai = judul kolom nama yang benar, lalu ulangi.' };
   }
+  return { ok: true, nilai: nilai, peta: peta };
+}
+
+function imporGform() {
+  var siap = siapkanImporGform_();
+  if (!siap.ok) { tampilkan_(siap.pesan); return; }
+  var nilai = siap.nilai, peta = siap.peta;
   var mode = bacaPengaturan_().MODE || 'UJI';
   var ui = null;
   try { ui = SpreadsheetApp.getUi(); } catch (e) {}
@@ -721,6 +736,72 @@ function imporGform() {
     'Dobel di GForm (orang sama isi >1×): ' + st.dobel + '\n' +
     'Nama kosong (dilewati): ' + st.nama_kosong + '\n' +
     'WA kosong: ' + st.wa_kosong + ' · WA tidak valid: ' + st.wa_invalid + ' (tetap diimpor, dicari lewat nama)');
+}
+
+/* ---------- Impor otomatis (trigger waktu, tiap 30 menit sampai GFORM_TUTUP) ---------- */
+
+/** "2026-12-10 23:59" (WITA) → milidetik, atau 0 kalau format salah. */
+function waktuTutupGform_(teks) {
+  var m = String(teks || '').trim().match(/^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})$/);
+  if (!m) return 0;
+  var t = new Date(m[1] + 'T' + ('0' + m[2]).slice(-2) + ':' + m[3] + ':00+08:00').getTime();
+  return isNaN(t) ? 0 : t;
+}
+
+function hapusTriggerGform_() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'imporGformOtomatis') ScriptApp.deleteTrigger(t);
+  });
+}
+
+function nyalakanImporOtomatis() {
+  var ui = SpreadsheetApp.getUi(), p = bacaPengaturan_();
+  var siap = siapkanImporGform_();
+  if (!siap.ok) { ui.alert('Impor otomatis belum bisa dinyalakan:\n\n' + siap.pesan); return; }
+  var lama = p.GFORM_TUTUP ? '\n(Kosongkan untuk memakai yang tersimpan: ' + p.GFORM_TUTUP + ')' : '';
+  var r = ui.prompt('Impor GForm otomatis',
+    'Kapan GForm ditutup? Format WITA: 2026-12-10 23:59' + lama +
+    '\n\nImpor jalan tiap 30 menit sampai jam ini, sekali lagi sesudahnya, lalu berhenti sendiri.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var teks = r.getResponseText().trim() || p.GFORM_TUTUP || '';
+  var t = waktuTutupGform_(teks);
+  if (!t) { ui.alert('Format waktu salah. Contoh: 2026-12-10 23:59'); return; }
+  if (t <= Date.now()) { ui.alert('Waktu tutup ' + teks + ' sudah lewat.'); return; }
+  hapusTriggerGform_();
+  ScriptApp.newTrigger('imporGformOtomatis').timeBased().everyMinutes(30).create();
+  setPengaturan_('GFORM_TUTUP', teks);
+  setPengaturan_('GFORM_OTOMATIS', 'AKTIF — tiap 30 menit sampai ' + teks + ' WITA');
+  imporGformOtomatis(); // langsung sekali sekarang
+  ui.alert('Impor otomatis AKTIF ✅\n\nTiap 30 menit sampai ' + teks + ' WITA, lalu berhenti sendiri.\n\nImpor pertama: ' +
+    bacaPengaturan_().GFORM_IMPOR_TERAKHIR + '\n\nStatus selalu terlihat di PENGATURAN → GFORM_OTOMATIS & GFORM_IMPOR_TERAKHIR.');
+}
+
+function matikanImporOtomatis() {
+  hapusTriggerGform_();
+  setPengaturan_('GFORM_OTOMATIS', 'MATI');
+  tampilkan_('Impor otomatis dimatikan. Impor manual tetap bisa lewat menu Impor dari GForm.');
+}
+
+/** Dipanggil trigger tiap 30 menit (tanpa layar). Mencatat hasil di PENGATURAN → GFORM_IMPOR_TERAKHIR. */
+function imporGformOtomatis() {
+  var p = bacaPengaturan_(), now = new Date(), catatan;
+  var siap = siapkanImporGform_();
+  if (!siap.ok) {
+    catatan = 'GAGAL: ' + siap.pesan.split('\n')[0];
+  } else {
+    var h = denganKunci_(function () { return imporGformTulis_(siap.nilai.slice(1), siap.peta, p.MODE || 'UJI'); });
+    if (!h.ok) catatan = 'DILEWATI (server sibuk), dicoba lagi 30 menit lagi';
+    else {
+      catatan = '+' + h.stat.baru + ' baru · ' + h.stat.total + ' respons · mode ' + (p.MODE || 'UJI');
+      try { perbandingan_(SpreadsheetApp.getActive(), 'RINGKASAN!$B$2'); } catch (e) {}
+    }
+  }
+  setPengaturan_('GFORM_IMPOR_TERAKHIR', Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm') + ' · ' + catatan);
+  var tutup = waktuTutupGform_(p.GFORM_TUTUP);
+  if (tutup && now.getTime() >= tutup) { // impor ini = impor terakhir sesudah GForm tutup
+    hapusTriggerGform_();
+    setPengaturan_('GFORM_OTOMATIS', 'SELESAI — GForm tutup ' + p.GFORM_TUTUP + ', impor terakhir sudah jalan');
+  }
 }
 
 function imporGformTulis_(baris, peta, mode) {
