@@ -101,7 +101,7 @@
 <script src="vendor/jsQR.js?v=7"></script>
 <script src="js/config.js?v=7"></script>
 <script src="js/api.js?v=7"></script>
-<script src="js/kamera.js?v=7"></script>
+<script src="js/kamera.js?v=8"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -209,20 +209,25 @@
   $('pilihSesi').addEventListener('change', function () { gantiSesi(this.value); });
 
   /* ---------- Kamera ---------- */
+  var membukaKamera = false;
   $('tombolKamera').onclick = function () {
     siapkanAudio();
+    if (membukaKamera) return; // abaikan ketukan kedua saat kamera masih dibuka
     if (Kamera.aktif()) {
       Kamera.berhenti(); $('video').classList.add('sembunyi'); $('tombolKamera').textContent = '▶ Mulai kamera';
       return;
     }
+    membukaKamera = true; $('tombolKamera').disabled = true;
     $('tombolKamera').textContent = 'Membuka kamera…';
     $('video').classList.remove('sembunyi');
     Kamera.mulai($('video'), function (data) { prosesToken(data); })
       .then(function () { $('tombolKamera').textContent = '⏸ Jeda kamera'; })
       .catch(function (e) {
+        Kamera.berhenti();
         $('video').classList.add('sembunyi'); $('tombolKamera').textContent = '▶ Mulai kamera';
-        alert('Kamera gagal: ' + e.message + '\n\nPakai input token manual.');
-      });
+        alert('Kamera gagal: ' + e.message + '\n\nCoba tekan Mulai kamera sekali lagi (sekali saja, tunggu). Sementara itu pakai input token manual.');
+      })
+      .then(function () { membukaKamera = false; $('tombolKamera').disabled = false; });
   };
 
   /* ---------- Manual ---------- */

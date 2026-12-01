@@ -50,7 +50,13 @@
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
       }).then(function (s) {
         stream = s; video.srcObject = s;
-        return video.play();
+        // play() bisa "interrupted by a new load request" (AbortError) di sebagian HP → coba sekali lagi.
+        return video.play().catch(function (e) {
+          if (e && e.name === 'AbortError' && stream === s) {
+            return new Promise(function (ok) { setTimeout(ok, 300); }).then(function () { return video.play(); });
+          }
+          throw e;
+        });
       }).then(pilihDetector).then(function (d) {
         detector = d;
         clearInterval(timer);
