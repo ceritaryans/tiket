@@ -804,6 +804,18 @@ function imporGformOtomatis() {
   }
 }
 
+/** Timestamp GForm → Date. Biasanya sudah Date; kalau teks ("11/30/2026 17:40:15" atau "30/11/2026 17:40:15") diurai, gagal → sekarang. */
+function waktuGform_(v) {
+  if (v instanceof Date && !isNaN(v.getTime())) return v;
+  var m = String(v || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return new Date();
+  var a = Number(m[1]), b = Number(m[2]), bln = a, tgl = b; // default M/D/YYYY
+  if (a > 12) { bln = b; tgl = a; }                      // jelas D/M/YYYY
+  var z = function (n) { return ('0' + n).slice(-2); };
+  var d = new Date(m[3] + '-' + z(bln) + '-' + z(tgl) + 'T' + z(m[4]) + ':' + m[5] + ':' + (m[6] || '00') + '+08:00');
+  return isNaN(d.getTime()) ? new Date() : d;
+}
+
 function imporGformTulis_(baris, peta, mode) {
   var shP = sheet_(TAB.PESERTA);
   var petaForm = peta.form.filter(function (f) { return f.idx >= 0; }).concat(peta.ekstra);
@@ -835,7 +847,7 @@ function imporGformTulis_(baris, peta, mode) {
     do { token = tokenAcak_(); } while (terpakai[token]);
     terpakai[token] = true;
     urut++;
-    var w = peta.waktu >= 0 && r[peta.waktu] instanceof Date ? r[peta.waktu] : new Date();
+    var w = peta.waktu >= 0 ? waktuGform_(r[peta.waktu]) : new Date();
     var setuju = peta.setuju >= 0 ? String(r[peta.setuju]).trim() : '';
     setuju = /^(ya|yes|y|setuju)$/i.test(setuju) ? 'Y' : (setuju ? aman_(setuju).slice(0, 40) : 'GFORM');
     var row = ['P' + ('0000' + urut).slice(-4), token, aman_(nama), nn, wa, maskWa_(wa), w, 'gform', setuju, mode];
