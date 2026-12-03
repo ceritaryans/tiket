@@ -12,7 +12,7 @@ TUJUAN="$SITUS/$EVENT"
 mkdir -p "$TUJUAN"
 rsync -a --delete \
   --include='/index.html' --include='/scan.html' --include='/kartu.html' --include='/poster.html' \
-  --include='/slip.html' --include='/uji-kamera.html' \
+  --include='/slip.html' --include='/uji-kamera.html' --include='/panduan.html' \
   --include='/js/***' --include='/css/***' --include='/vendor/***' --include='/img/***' \
   --exclude='*' "$ASAL/" "$TUJUAN/"
 API=$(grep -o "https://script.google.com/macros/s/[^']*/exec" "$ASAL/js/config.js")

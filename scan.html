@@ -285,7 +285,12 @@
         if (jalur !== 'kamera') { delete mulai[jalur]; if (jalur === 'daftar') delete mulai.cari; }
         return r;
       })
-      .catch(function (e) { bunyi('merah'); tampilOverlay('#7f1d1d', '⚠️', 'GAGAL KIRIM', label, e.message + ' — coba lagi.', 3500); })
+      .catch(function (e) {
+        var m = String(e && e.message || '');
+        // Pesan jaringan bawaan browser (Failed to fetch / Load failed / NetworkError) → bahasa yang dimengerti petugas
+        if (/fetch|load failed|network|HTTP 5|timeout/i.test(m)) m = 'Sinyal / internet bermasalah. Tunggu sebentar, lalu scan lagi. Kalau terus gagal: catat di kertas.';
+        bunyi('merah'); tampilOverlay('#7f1d1d', '⚠️', 'GAGAL KIRIM', label, m, 4000);
+      })
       .then(function (r) { sibuk = false; if (data.token) terakhir[data.token] = Date.now(); return r; });
   }
 
@@ -305,7 +310,7 @@
         t.textContent = h.nama + ' · ' + kontak + (h.cara === 'gform' ? ' · GForm' : '') + (h.sudah ? ' · ✓ sudah masuk sesi ini' : '');
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'sekunder'; b.textContent = 'Check-in';
-        b.style.cssText = 'width:auto;margin:0;padding:8px 12px;font-size:15px';
+        b.style.cssText = 'width:auto;margin:0;padding:8px 12px;font-size:15px;white-space:nowrap;flex:none';
         b.onclick = function () {
           if (!confirm('Check-in ' + h.nama + ' (' + kontak + ') ke sesi ' + sesiKini + '?')) { $('qCari').focus(); return; }
           prosesToken(h.token, 'cari');

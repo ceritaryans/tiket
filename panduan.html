@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#15121c">
+<title>Buku Panduan · Ticketing BAKATUMU</title>
+<link rel="stylesheet" href="css/tiket.css?v=12">
+<style>
+  body { max-width: 920px; }
+  .sampul { margin: 0 -16px 8px; }
+  .sampul img { width: 100%; height: auto; aspect-ratio: 4 / 1; object-fit: cover; display: block; }
+  h1 { font-size: 26px; margin: 14px 0 2px; }
+  h2 { font-size: 22px; margin: 28px 0 8px; padding-top: 4px; }
+  h2, h3, details.masalah { scroll-margin-top: 70px; }
+  h3 { font-size: 18px; margin: 18px 0 6px; }
+  p, li { line-height: 1.55; }
+  a { color: #f58bbd; }
+  .nav { position: sticky; top: 0; z-index: 10; background: var(--bg); margin: 0 -16px; padding: 10px 16px; display: flex; gap: 8px; border-bottom: 1px solid var(--garis); overflow-x: auto; }
+  .nav a { flex: none; text-decoration: none; color: var(--teks); background: var(--kartu); border: 1px solid var(--garis); padding: 9px 13px; border-radius: 999px; font-weight: 700; font-size: 15px; }
+  .nav a.aktif { background: var(--aksen); border-color: var(--aksen); color: #fff; }
+  .bagian { display: none; }
+  .bagian.aktif { display: block; }
+  .peran { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .peran .kartu { margin: 0; }
+  .peran h3 { margin-top: 0; }
+  .label { display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--aksen); }
+  .langkah { padding-left: 22px; margin: 6px 0; }
+  .langkah li { margin: 4px 0; }
+  .baris-gambar { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; margin: 10px 0; }
+  figure { margin: 0; flex: 0 1 220px; }
+  figure img { width: 100%; height: auto; border-radius: 16px; border: 3px solid #352f45; display: block; background: #000; }
+  figcaption { font-size: 13px; color: var(--redup); margin-top: 6px; line-height: 1.4; }
+  .duo { display: grid; grid-template-columns: 1fr 220px; gap: 18px; align-items: start; }
+  @media (max-width: 640px) { .duo { grid-template-columns: 1fr; } .duo figure { max-width: 260px; } figure { flex-basis: 46%; } }
+  .catatan { background: #2a2236; border-left: 4px solid var(--aksen); border-radius: 10px; padding: 10px 14px; margin: 10px 0; }
+  .awas { background: #3a1d1d; border-left: 4px solid #ef4444; border-radius: 10px; padding: 10px 14px; margin: 10px 0; }
+  .warna { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+  .warna figure { flex: none; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 15px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--garis); vertical-align: top; }
+  th { color: var(--redup); font-weight: 700; }
+  .cari input { margin-bottom: 8px; }
+  details.masalah { background: var(--kartu); border: 1px solid var(--garis); border-radius: 12px; margin: 8px 0; padding: 0 14px; }
+  details.masalah summary { cursor: pointer; font-weight: 700; padding: 12px 0; line-height: 1.4; }
+  details.masalah[open] { padding-bottom: 12px; }
+  details.masalah .isi { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: start; }
+  details.masalah .isi figure { flex: none; width: 150px; }
+  @media (max-width: 520px) { details.masalah .isi { grid-template-columns: 1fr; } }
+  .kelompok { margin-top: 22px; }
+  .kosong-cari { color: var(--redup); display: none; }
+  .tombol-cetak { width: auto; padding: 10px 14px; font-size: 15px; }
+  @media print {
+    .nav, .tombol-cetak, .cari { display: none !important; }
+    .bagian { display: block !important; break-before: page; }
+    body { background: #fff; color: #111; max-width: none; }
+    .kartu, details.masalah, .catatan, .awas { background: #fff; border-color: #ccc; color: #111; }
+    details.masalah { break-inside: avoid; }
+    details.masalah:not([open]) > *:not(summary) { display: block; }
+    a { color: #111; }
+  }
+</style>
+</head>
+<body>
+<div class="sampul"><img src="img/bakatumu-header.jpg?v=12" alt="BAKATUMU" width="1200" height="300"></div>
+<h1>Buku Panduan Ticketing</h1>
+<p class="sub">BAKATUMU · Pemutaran Film &amp; Diskusi · 11–12 Desember 2026 · Komunitas Film Kupang</p>
+
+<nav class="nav" aria-label="Bagian panduan">
+  <a href="#cepat" data-ke="cepat">⚡ Cepat</a>
+  <a href="#lengkap" data-ke="lengkap">📖 Lengkap</a>
+  <a href="#masalah" data-ke="masalah">🛟 Ada masalah</a>
+</nav>
+
+<!-- ===================== MULAI CEPAT ===================== -->
+<section class="bagian" id="cepat">
+<h2>⚡ Mulai cepat — 1 menit per peran</h2>
+<p>Pilih peranmu. Cukup baca kotakmu saja. Butuh detail? Buka <a href="#lengkap" data-ke="lengkap">Panduan lengkap</a>. Ada error? Buka <a href="#masalah" data-ke="masalah">Kalau ada masalah</a>.</p>
+
+<div class="peran">
+  <div class="kartu">
+    <span class="label">Peserta</span>
+    <h3>🎟️ Daftar &amp; simpan tiket</h3>
+    <ol class="langkah">
+      <li>Scan poster QR, atau buka <b>komunitasfilmkupang.github.io/bakatumu</b> di Chrome / Safari.</li>
+      <li>Isi nama, nomor WA, dan pertanyaan lain → centang persetujuan → <b>Dapatkan tiket</b>.</li>
+      <li>Ketuk tombol <b>⬇️ Simpan tiket</b> dan ikuti 3 langkah di kotak 📌.</li>
+      <li>Di pintu, tunjukkan QR ke petugas. <b>Cukup sekali per hari.</b></li>
+    </ol>
+    <div class="baris-gambar"><figure><img src="img/panduan/p3-simpan-android.jpg" alt="Kotak panduan simpan tiket" loading="lazy"><figcaption>Kotak 📌 menjelaskan cara simpan sesuai HP-mu.</figcaption></figure></div>
+  </div>
+
+  <div class="kartu">
+    <span class="label">Petugas scan</span>
+    <h3>📷 Scan tiket di pintu</h3>
+    <ol class="langkah">
+      <li>Buka link scanner di <b>Chrome / Safari</b> (bukan dari WhatsApp). <b>1 HP = 1 tab.</b></li>
+      <li>Isi <b>PIN</b> (dari koordinator) + nama petugas → <b>Masuk</b>.</li>
+      <li>Cek <b>sesi aktif</b> di bagian atas → <b>▶ Mulai kamera</b> → izinkan.</li>
+      <li>Arahkan ke QR (±20 cm) → baca warna layar: 🟢 / 🟡 / 🔵 = masuk, 🔴 = arahkan daftar.</li>
+    </ol>
+    <div class="baris-gambar"><figure><img src="img/panduan/s3-masuk.jpg" alt="Layar hijau MASUK" loading="lazy"><figcaption>🟢 MASUK: persilakan masuk.</figcaption></figure></div>
+  </div>
+
+  <div class="kartu">
+    <span class="label">Meja GForm</span>
+    <h3>🔎 Peserta yang daftar lewat Google Form</h3>
+    <ol class="langkah">
+      <li>Tanya <b>nama</b> peserta.</li>
+      <li>Ketik di <b>Cari manual</b> → <b>Cari</b>. Hasil bertanda <b>GForm</b>.</li>
+      <li>Cocokkan: tanya awal email / 4 angka akhir WA → <b>Check-in</b> → OK → 🔵.</li>
+      <li>Tidak ketemu? <b>Daftarkan di sini</b> + centang "Mengaku sudah daftar GForm".</li>
+    </ol>
+    <div class="baris-gambar"><figure><img src="img/panduan/s7-cari.jpg" alt="Hasil cari manual" loading="lazy"><figcaption>Hasil cari: nama + email/WA tersamar + label GForm.</figcaption></figure></div>
+  </div>
+
+  <div class="kartu">
+    <span class="label">Koordinator</span>
+    <h3>🗂️ Pemegang spreadsheet</h3>
+    <ol class="langkah">
+      <li>Bagikan <b>PIN</b> langsung ke petugas (menu <b>Ticketing → Lihat PIN petugas</b>).</li>
+      <li><b>10 Des 23.59</b>: tutup Google Form.</li>
+      <li><b>10 Des malam</b>: <b>Ticketing → Mulai LIVE</b> (sekali saja).</li>
+      <li>Setelah acara: <b>Ticketing → Buat laporan untuk pihak luar</b>.</li>
+    </ol>
+    <p class="kecil">Hanya edit tab berwarna <b>hijau</b> (SESI, FORM, PENGATURAN). Detail di Panduan lengkap.</p>
+  </div>
+</div>
+
+<h3>Arti warna layar scanner</h3>
+<div class="warna">
+  <figure><img src="img/panduan/s3-masuk.jpg" alt="MASUK" loading="lazy"><figcaption><b>🟢 MASUK</b> · tiket sah → masuk</figcaption></figure>
+  <figure><img src="img/panduan/s4-sudah.jpg" alt="SUDAH MASUK" loading="lazy"><figcaption><b>🟡 SUDAH MASUK</b> · sudah tercatat → boleh masuk</figcaption></figure>
+  <figure><img src="img/panduan/s8-manual.jpg" alt="MANUAL" loading="lazy"><figcaption><b>🔵 MANUAL</b> · lewat cari / daftar petugas → masuk</figcaption></figure>
+  <figure><img src="img/panduan/s5-tidak-dikenal.jpg" alt="TIDAK DIKENAL" loading="lazy"><figcaption><b>🔴 TIDAK DIKENAL</b> · arahkan daftar / cari nama</figcaption></figure>
+  <figure><img src="img/panduan/s6-gagal.jpg" alt="GAGAL KIRIM" loading="lazy"><figcaption><b>⚠️ GAGAL KIRIM</b> · sinyal → tunggu, scan lagi</figcaption></figure>
+</div>
+</section>
+
+<!-- ===================== PANDUAN LENGKAP ===================== -->
+<section class="bagian" id="lengkap">
+<h2>📖 Panduan lengkap</h2>
+<p>Lompat ke: <a href="#l-peserta">Peserta</a> · <a href="#l-petugas">Petugas scan</a> · <a href="#l-gform">Meja GForm</a> · <a href="#l-koordinator">Koordinator</a> · <a href="#l-jadwal">Jadwal &amp; aturan scan</a></p>
+<button class="tombol-cetak sekunder" onclick="window.print()">🖨️ Cetak seluruh panduan</button>
+
+<h2 id="l-peserta">1. Peserta</h2>
+<h3>1.1 Daftar</h3>
+<div class="duo">
+  <div>
+    <ol class="langkah">
+      <li>Scan poster QR di venue, atau buka <b>komunitasfilmkupang.github.io/bakatumu</b>.</li>
+      <li>Paling aman buka di <b>Chrome</b> (Android) atau <b>Safari</b> (iPhone). Dari dalam WhatsApp/Instagram tetap bisa daftar, tapi menyimpan tiket lebih susah.</li>
+      <li>Isi <b>nama</b> dan <b>nomor WhatsApp</b> (format 08…).</li>
+      <li>Isi semua pertanyaan: lokasi, email, rentang usia, gender, hari pemutaran, ikut diskusi, dan dari mana tahu BAKATUMU.</li>
+      <li>Centang persetujuan → <b>Dapatkan tiket</b>.</li>
+    </ol>
+    <div class="catatan"><b>Satu nomor WA boleh untuk beberapa orang</b> (keluarga/rombongan). Daftar satu per satu: setelah tiket pertama keluar, tekan <b>Daftarkan orang lain</b>. WA dan isian tetap terisi, cukup ganti nama.</div>
+  </div>
+  <figure><img src="img/panduan/p2-isi.jpg" alt="Form pendaftaran terisi" loading="lazy"><figcaption>Form terisi, siap ditekan "Dapatkan tiket".</figcaption></figure>
+</div>
+
+<h3>1.2 Simpan tiket</h3>
+<p>Setelah daftar, kotak <b>📌 Simpan tiket ini sekarang</b> muncul. Langkahnya menyesuaikan HP peserta:</p>
+<div class="baris-gambar">
+  <figure><img src="img/panduan/p3-simpan-android.jpg" alt="Panduan simpan Android" loading="lazy"><figcaption><b>Android:</b> tombol langsung mengunduh tiket ke folder Download / Galeri.</figcaption></figure>
+  <figure><img src="img/panduan/p5-simpan-iphone.jpg" alt="Panduan simpan iPhone" loading="lazy"><figcaption><b>iPhone:</b> tombol membuka menu → pilih <b>Simpan Gambar</b> → masuk app Foto.</figcaption></figure>
+  <figure><img src="img/panduan/p6-dari-wa.jpg" alt="Dibuka dari WhatsApp" loading="lazy"><figcaption><b>Dari dalam WhatsApp/IG:</b> screenshot saja, atau buka di Chrome/Safari.</figcaption></figure>
+</div>
+<div class="catatan">Tiket juga <b>tersimpan otomatis di browser HP itu</b>. Buka lagi link pendaftaran, tiketnya muncul di kotak "Tiket tersimpan di HP ini". Screenshot juga sah, asal QR terlihat utuh.</div>
+<div class="baris-gambar">
+  <figure><img src="img/panduan/p4-tiket.jpg" alt="Contoh tiket QR" loading="lazy"><figcaption>Contoh tiket: QR, kode KFK-XXXXXX, dan nama.</figcaption></figure>
+  <figure><img src="img/panduan/p7-tiket-tersimpan.jpg" alt="Tiket tersimpan di HP" loading="lazy"><figcaption>Tiket tersimpan di HP: ketuk untuk menampilkan lagi.</figcaption></figure>
+</div>
+
+<h3>1.3 Di pintu masuk</h3>
+<ul>
+  <li>Tunjukkan QR ke petugas, dengan <b>kecerahan layar dinaikkan</b>.</li>
+  <li><b>Cukup sekali per hari.</b> Scan itu sudah mencatat kehadiranmu di sesi yang sedang berjalan dan sesi-sesi sesudahnya hari itu. Keluar-masuk saat jeda tidak perlu scan ulang.</li>
+  <li>Daftar lewat <b>Google Form</b>? Tidak punya QR, jadi cukup sebut nama di meja GForm.</li>
+</ul>
+
+<h2 id="l-petugas">2. Petugas scan</h2>
+<h3>2.1 Sebelum pintu dibuka</h3>
+<ul>
+  <li>HP terisi penuh + powerbank. Kecerahan tinggi, volume nyala.</li>
+  <li>Buka link scanner di <b>Chrome / Safari</b>. Jangan dari dalam WhatsApp. <b>Hanya 1 tab scanner per HP</b>.</li>
+  <li>Tes 1× scan tiket teman → harus 🟢 atau 🟡.</li>
+  <li>Samakan sesi aktif dengan petugas lain.</li>
+</ul>
+
+<h3>2.2 Masuk</h3>
+<div class="duo">
+  <div>
+    <ol class="langkah">
+      <li>Isi <b>PIN petugas</b>. PIN diberikan langsung oleh koordinator, tidak lewat grup.</li>
+      <li>Isi <b>nama petugas / pintu</b>, misalnya "Pintu A - Septi".</li>
+      <li>Tekan <b>Masuk</b>. Berikutnya HP akan langsung masuk tanpa PIN lagi.</li>
+    </ol>
+    <div class="awas">PIN jangan difoto, jangan dikirim ke grup, jangan ditulis di poster.</div>
+  </div>
+  <figure><img src="img/panduan/s1-pin.jpg" alt="Layar PIN" loading="lazy"><figcaption>Layar masuk petugas.</figcaption></figure>
+</div>
+
+<h3>2.3 Layar scanner</h3>
+<div class="duo">
+  <div>
+    <ul>
+      <li><b>Bagian atas berwarna</b> = sesi aktif. Pilihan sesi terisi otomatis sesuai jam.</li>
+      <li><b>▶ Mulai kamera</b> → izinkan kamera → arahkan ke QR, jarak ±20 cm, QR di tengah. Di bawah tombol tertulis pembaca yang dipakai (bawaan HP / jsQR).</li>
+      <li><b>Input token manual</b>: kalau QR tidak terbaca, ketik 6 karakter setelah KFK- yang ada di bawah QR peserta.</li>
+      <li><b>Cari manual</b> dan <b>Daftarkan di sini</b>: lihat bagian Meja GForm.</li>
+      <li><b>⏸ Jeda kamera</b> saat sepi, supaya baterai awet.</li>
+    </ul>
+  </div>
+  <figure><img src="img/panduan/s2-scanner.jpg" alt="Layar scanner" loading="lazy"><figcaption>Layar utama scanner.</figcaption></figure>
+</div>
+
+<h3>2.4 Arti layar setelah scan</h3>
+<table>
+  <tr><th>Layar</th><th>Arti</th><th>Tindakan</th></tr>
+  <tr><td>🟢 <b>MASUK</b></td><td>Tiket sah. Tertulis sesi yang tercatat, misalnya "Screening 1 + Screening 2".</td><td>Persilakan masuk.</td></tr>
+  <tr><td>🟡 <b>SUDAH MASUK</b></td><td>Orang ini sudah tercatat di sesi ini (keluar-masuk).</td><td>Boleh masuk. Tidak dihitung dobel.</td></tr>
+  <tr><td>🔵 <b>MANUAL</b></td><td>Check-in lewat cari nama atau didaftarkan petugas.</td><td>Persilakan masuk.</td></tr>
+  <tr><td>🔴 <b>TIDAK DIKENAL</b></td><td>Kode tidak terdaftar: tiket uji, tiket event lain, atau salah ketik.</td><td>Cari namanya. Belum daftar → arahkan ke poster, atau Daftarkan di sini.</td></tr>
+  <tr><td>⚠️ <b>GAGAL KIRIM</b></td><td>Sinyal / internet bermasalah.</td><td>Tunggu sebentar, scan lagi. Terus gagal → catat di kertas.</td></tr>
+</table>
+<p class="kecil">Layar hasil hilang sendiri dalam 2–4 detik, atau ketuk untuk menutup.</p>
+
+<h3>2.5 Ganti sesi</h3>
+<div class="duo">
+  <div>
+    <ul>
+      <li>Sesi berpindah otomatis sesuai jadwal (30 menit sebelum sesi berikutnya mulai).</li>
+      <li>Kalau sesi di layar berbeda dari jadwal, muncul <b>"Saran jadwal: … [Pakai]"</b>. Tekan <b>Pakai</b> hanya kalau koordinator mengumumkan.</li>
+      <li>Mengganti dari daftar pilihan juga meminta konfirmasi <b>"Pindah ke…?"</b>.</li>
+    </ul>
+  </div>
+  <figure><img src="img/panduan/s10-saran-sesi.jpg" alt="Saran ganti sesi" loading="lazy"><figcaption>Contoh: sesi di layar berbeda dari jadwal → muncul tombol Pakai.</figcaption></figure>
+</div>
+
+<h2 id="l-gform">3. Meja GForm (peserta yang daftar lewat Google Form)</h2>
+<div class="duo">
+  <div>
+    <ol class="langkah">
+      <li>Buka scanner (HP atau laptop) → masuk dengan PIN → nama "Meja GForm - [nama]".</li>
+      <li>Tanya <b>nama</b> peserta → ketik di <b>Cari manual</b> → <b>Cari</b>.</li>
+      <li>Hasil bertanda <b>GForm</b> menampilkan email &amp; WA tersamar. Kalau ragu atau ada nama mirip, tanya <i>"email-nya diawali apa?"</i> atau 4 angka akhir WA.</li>
+      <li>Tekan <b>Check-in</b> → OK → layar 🔵 MANUAL.</li>
+      <li>Di laptop lebih cepat: ketik → <b>Enter</b> → <b>Enter</b> → <b>Enter</b>.</li>
+    </ol>
+  </div>
+  <figure><img src="img/panduan/s7-cari.jpg" alt="Hasil cari manual" loading="lazy"><figcaption>Hasil cari. "✓ sudah masuk sesi ini" berarti orang itu sudah tercatat.</figcaption></figure>
+</div>
+<h3>Tidak ketemu?</h3>
+<div class="duo">
+  <div>
+    <ol class="langkah">
+      <li>Coba kata kunci lain: <b>awal email</b>, <b>4 angka akhir WA</b>, atau sebagian nama.</li>
+      <li>Masih tidak ada → buka <b>Daftarkan di sini</b> → isi nama (WA boleh kosong) → centang <b>"Mengaku sudah daftar GForm…"</b> → <b>Daftar + langsung check-in</b>.</li>
+    </ol>
+    <div class="catatan">Pendaftar Google Form masuk ke sistem otomatis tiap 30 menit. Jadi orang yang baru mengisi GForm beberapa menit lalu mungkin belum muncul.</div>
+    <div class="catatan"><b>Slip kertas</b> hanya cadangan, untuk antrean sangat panjang atau sinyal mati. Peserta mengisi nama, email, dan WA. Petugas mencentang sesi + menulis jam, lalu slip diinput nanti dengan cara yang sama (samakan sesi dulu).</div>
+  </div>
+  <figure><img src="img/panduan/s9-daftar-sini.jpg" alt="Daftarkan di sini" loading="lazy"><figcaption>Daftarkan di sini, dengan centang "Mengaku sudah daftar GForm".</figcaption></figure>
+</div>
+
+<h2 id="l-koordinator">4. Koordinator (pemegang spreadsheet)</h2>
+<h3>4.1 Arti warna tab di spreadsheet</h3>
+<table>
+  <tr><th>Warna</th><th>Tab</th><th>Boleh diedit?</th></tr>
+  <tr><td>🟩 Hijau</td><td>SESI, FORM, PENGATURAN</td><td>Ya. Kecuali kolom <b>kunci</b> dan baris status impor otomatis.</td></tr>
+  <tr><td>🩷 Pink</td><td>RINGKASAN, PERBANDINGAN, KEHADIRAN, PER_SESI</td><td>Tidak, berisi rumus. Di PER_SESI hanya sel kuning B1 (pilih sesi).</td></tr>
+  <tr><td>⬜ Abu-abu</td><td>PESERTA, SCAN, GFORM, ARSIP_UJI</td><td>Tidak, berisi data otomatis. Jangan dihapus atau diurutkan.</td></tr>
+</table>
+<p>Muncul peringatan <i>"protected range"</i>? Pilih <b>Cancel</b>, kecuali benar-benar yakin.</p>
+
+<h3>4.2 Menu Ticketing (bar atas spreadsheet)</h3>
+<table>
+  <tr><th>Menu</th><th>Kapan dipakai</th></tr>
+  <tr><td>Lihat PIN petugas</td><td>Sebelum hari H, untuk dibagikan langsung ke petugas.</td></tr>
+  <tr><td>Perbarui laporan</td><td>Setelah mengubah tab SESI atau FORM, atau kalau angka laporan terlihat aneh.</td></tr>
+  <tr><td>Impor dari GForm / Impor GForm otomatis</td><td>Sudah berjalan otomatis tiap 30 menit sampai 10 Des 23.59. Manual hanya kalau perlu segera.</td></tr>
+  <tr><td><b>Mulai LIVE</b></td><td><b>Sekali</b>, 10 Des malam. Data uji diarsipkan, data GForm masuk ulang sebagai data asli.</td></tr>
+  <tr><td>Darurat: kembali ke mode UJI</td><td>Hanya kalau terlanjur LIVE padahal belum siap. Data tidak hilang.</td></tr>
+  <tr><td>Buat laporan untuk pihak luar</td><td>Setelah acara: file baru tanpa nama/WA/email untuk sponsor.</td></tr>
+  <tr><td>Ekspor data mentah peserta</td><td>File baru berisi data lengkap, khusus tim, jangan dibagikan keluar.</td></tr>
+</table>
+<div class="awas">Jangan mengubah tulisan <b>MODE</b> di PENGATURAN secara manual. Selalu lewat menu.</div>
+
+<h3>4.3 Urutan menjelang hari H</h3>
+<ol class="langkah">
+  <li>Pastikan tab <b>SESI</b> sesuai rundown → <b>Perbarui laporan</b>.</li>
+  <li>Bagikan PIN ke petugas, cetak kartu petugas, briefing 10 menit (pakai halaman ini).</li>
+  <li><b>10 Des 23.59</b>: matikan "Accepting responses" di Google Form.</li>
+  <li><b>10 Des malam</b>: <b>Ticketing → Mulai LIVE</b>. Kalau muncul "Authorization required": Allow, lalu klik menunya sekali lagi.</li>
+  <li>Hari H: pantau RINGKASAN (hadir per sesi) dan PER_SESI.</li>
+  <li>Setelah acara: <b>Buat laporan untuk pihak luar</b>.</li>
+</ol>
+
+<h2 id="l-jadwal">5. Jadwal &amp; aturan scan</h2>
+<table>
+  <tr><th>Sesi</th><th>Waktu (WITA)</th></tr>
+  <tr><td>Hari 1 · Screening 1</td><td>Jumat 11 Des · 17.30–18.30 (registrasi 16.00)</td></tr>
+  <tr><td>Hari 1 · Screening 2</td><td>Jumat 11 Des · 19.35–20.35 (registrasi 19.15)</td></tr>
+  <tr><td>Hari 2 · Panel Diskusi</td><td>Sabtu 12 Des · 17.45–18.45 (registrasi 17.00)</td></tr>
+  <tr><td>Hari 2 · Screening 1</td><td>Sabtu 12 Des · 19.00–20.30</td></tr>
+  <tr><td>Hari 2 · Screening 2</td><td>Sabtu 12 Des · 20.40–21.20 (registrasi 20.30)</td></tr>
+</table>
+<p>Venue: Aula Dinas Kominfo Provinsi NTT.</p>
+<div class="catatan">
+  <b>Aturan 1× scan per hari:</b> satu scan mencatat peserta di sesi yang sedang/akan berjalan <b>dan semua sesi sesudahnya hari itu</b>. Peserta yang datang telat (misalnya pukul 19.20 di hari 1) hanya tercatat di sesi yang masih ia ikuti (Screening 2). Scan ulang → 🟡 SUDAH MASUK.
+</div>
+</section>
+
+<!-- ===================== KALAU ADA MASALAH ===================== -->
+<section class="bagian" id="masalah">
+<h2>🛟 Kalau ada masalah</h2>
+<div class="catatan"><b>Cek 3 hal ini dulu</b>, karena hampir semua masalah selesai dengan ini:
+  <ol class="langkah">
+    <li><b>Sinyal / internet</b> ada? Coba buka situs lain.</li>
+    <li><b>Refresh</b> halaman (tarik layar ke bawah) supaya dapat versi terbaru.</li>
+    <li>Dibuka di <b>Chrome / Safari</b> (bukan dari dalam WhatsApp), dan <b>hanya 1 tab</b>?</li>
+  </ol>
+</div>
+<div class="cari"><input id="cariMasalah" type="text" placeholder="Cari masalah… (mis. kamera, PIN, tiket, merah)"></div>
+<p class="kosong-cari" id="kosongCari">Tidak ada yang cocok. Coba kata lain, atau hubungi kontak teknis.</p>
+
+<div class="kelompok" data-kelompok>
+<h3>📷 Petugas scan: kamera &amp; scan</h3>
+
+<details class="masalah" data-kata="kamera loading stuck macet"><summary>Tombol macet di "Membuka kamera…" / muncul error "play() interrupted"</summary>
+<div class="isi"><div>
+<p><b>Penyebab:</b> kamera sedang dipakai <b>tab scanner lain</b> atau aplikasi lain (kamera, video call).</p>
+<p><b>Solusi:</b> tutup tab scanner yang lain (ketuk ikon jumlah tab di Chrome → tutup) dan aplikasi kamera, lalu refresh. Tekan <b>▶ Mulai kamera</b> <b>sekali saja</b>, lalu tunggu. Setelah 12 detik tanpa respons, muncul pesan penyebabnya.</p>
+</div></div></details>
+
+<details class="masalah"><summary>Kamera tidak mau menyala / "izin kamera ditolak"</summary>
+<div class="isi"><div>
+<p><b>Penyebab:</b> izin kamera ditolak, atau halaman dibuka dari dalam WhatsApp/Instagram.</p>
+<p><b>Solusi:</b> buka link di Chrome/Safari. <b>Chrome:</b> ketuk ikon gembok/pengaturan di kiri alamat → Izin → Kamera → Izinkan → refresh. <b>iPhone:</b> Pengaturan → Safari → Kamera → Izinkan (atau "Tanya"). Sementara itu pakai <b>Input token manual</b> atau <b>Cari manual</b>.</p>
+</div></div></details>
+
+<details class="masalah" data-kata="scan tidak jalan iphone tidak bereaksi"><summary>Kamera menyala tapi QR tidak terbaca (tidak terjadi apa-apa)</summary>
+<div class="isi"><div>
+<p><b>Penyebab:</b> layar HP peserta redup, terlalu jauh/dekat, QR terpotong, layar retak, screenshot buram, atau lensa kamera kotor.</p>
+<p><b>Solusi:</b> minta peserta <b>menaikkan kecerahan</b>. Posisikan QR di <b>tengah</b>, jarak ±20 cm, tahan 1–2 detik. Lap lensa kamera. Masih gagal → ketik kode di bawah QR (6 karakter setelah KFK-) di <b>Input token manual</b>, atau <b>Cari manual</b> pakai nama.</p>
+<p class="kecil">iPhone: pastikan di bawah tombol kamera tertulis "Pembaca: jsQR". Kalau tidak, refresh halaman.</p>
+</div></div></details>
+
+<details class="masalah"><summary>Layar hasil tidak hilang / menutupi layar</summary>
+<div class="isi"><div><p><b>Solusi:</b> ketuk layar di mana saja. Layar hasil biasanya hilang sendiri dalam 2–4 detik.</p></div></div></details>
+
+<details class="masalah"><summary>Tidak ada bunyi saat scan</summary>
+<div class="isi"><div><p><b>Solusi:</b> naikkan volume dan matikan mode senyap. Ketuk layar sekali setelah halaman terbuka; browser baru mengizinkan bunyi setelah ada sentuhan. Warna layar tetap jadi acuan utama.</p></div></div></details>
+
+<details class="masalah"><summary>HP cepat panas / baterai cepat habis</summary>
+<div class="isi"><div><p><b>Solusi:</b> tekan <b>⏸ Jeda kamera</b> saat antrean sepi. Pakai powerbank. Turunkan kecerahan layar HP petugas (bukan HP peserta).</p></div></div></details>
+</div>
+
+<div class="kelompok" data-kelompok>
+<h3>🎨 Petugas scan: hasil scan</h3>
+
+<details class="masalah" data-kata="merah tidak dikenal tiket tidak valid"><summary>🔴 TIDAK DIKENAL padahal peserta bilang sudah daftar</summary>
+<div class="isi"><div>
+<p><b>Penyebab yang mungkin:</b></p>
+<ul>
+  <li>Tiket dari <b>link uji</b> (ceritaryans.github.io), atau dibuat sebelum sistem LIVE. Tiket itu bertuliskan "TIKET UJI".</li>
+  <li>Peserta salah membuka tiket (tiket event lain / screenshot lama).</li>
+  <li>Salah ketik kode di input manual.</li>
+</ul>
+<p><b>Solusi:</b> <b>Cari manual</b> pakai nama/email. Ketemu → Check-in. Tidak ketemu → <b>Daftarkan di sini</b>, atau minta peserta daftar ulang lewat poster (±1 menit).</p>
+</div><figure><img src="img/panduan/s5-tidak-dikenal.jpg" alt="Layar merah" loading="lazy"></figure></div></details>
+
+<details class="masalah" data-kata="kuning dobel dipakai orang lain"><summary>🟡 SUDAH MASUK padahal orangnya baru datang</summary>
+<div class="isi"><div>
+<p><b>Penyebab:</b> tiket ini sudah di-scan sebelumnya hari itu. Mungkin orang yang sama (keluar-masuk), atau tiketnya di-screenshot dan dipakai orang lain.</p>
+<p><b>Solusi:</b> lihat <b>nama</b> dan <b>jam pertama</b> di layar. Kalau nama cocok dengan orangnya, persilakan masuk. Kalau mencurigakan, tanya nama/WA, lalu laporkan ke koordinator. Acara ini gratis, jadi utamakan ramah.</p>
+</div><figure><img src="img/panduan/s4-sudah.jpg" alt="Layar kuning" loading="lazy"></figure></div></details>
+
+<details class="masalah" data-kata="merah tua gagal internet offline jaringan"><summary>⚠️ GAGAL KIRIM / sinyal hilang</summary>
+<div class="isi"><div>
+<p><b>Solusi:</b> tunggu 5–10 detik, lalu scan lagi. Halaman otomatis mencoba ulang sekali. Pindah ke titik dengan sinyal lebih baik, atau nyalakan/matikan mode pesawat sebentar.</p>
+<p><b>Sinyal mati total:</b> catat di kertas: <b>nama · 4 angka akhir WA · jam · sesi</b>, lalu persilakan masuk. Saat sinyal kembali, input lewat Cari manual (samakan sesi dulu).</p>
+</div><figure><img src="img/panduan/s6-gagal.jpg" alt="Layar gagal kirim" loading="lazy"></figure></div></details>
+
+<details class="masalah"><summary>Sesi di layar berbeda dari yang sedang berlangsung</summary>
+<div class="isi"><div>
+<p><b>Penyebab:</b> sesi dipilih manual, atau jam HP salah.</p>
+<p><b>Solusi:</b> tekan <b>Pakai</b> pada "Saran jadwal" kalau koordinator setuju. Pastikan jam HP otomatis (Pengaturan → Tanggal &amp; waktu → otomatis). Semua petugas sebaiknya di sesi yang sama.</p>
+</div><figure><img src="img/panduan/s10-saran-sesi.jpg" alt="Saran jadwal" loading="lazy"></figure></div></details>
+
+<details class="masalah"><summary>Peserta datang telat — kok hanya tercatat di sesi berikutnya?</summary>
+<div class="isi"><div><p>Itu memang aturannya. Satu scan mencatat sesi yang sedang/akan berjalan dan sesi sesudahnya hari itu. Sesi yang sudah selesai tidak dihitung, supaya data kehadiran per sesi jujur.</p></div></div></details>
+</div>
+
+<div class="kelompok" data-kelompok>
+<h3>🔐 Petugas: PIN &amp; halaman</h3>
+
+<details class="masalah"><summary>"PIN salah"</summary>
+<div class="isi"><div>
+<p><b>Penyebab:</b> salah ketik, atau PIN sudah diganti koordinator.</p>
+<p><b>Solusi:</b> tanya PIN terbaru ke koordinator. Kalau sudah masuk sebelumnya: gulir ke bawah halaman scanner → <b>Keluar / ganti PIN</b> → masukkan PIN baru.</p>
+</div><figure><img src="img/panduan/s11-pin-salah.jpg" alt="PIN salah" loading="lazy"></figure></div></details>
+
+<details class="masalah"><summary>"Terlalu banyak PIN salah. Tunggu 10 menit."</summary>
+<div class="isi"><div><p><b>Solusi:</b> tunggu 10 menit, lalu masukkan PIN yang benar. Selama menunggu, petugas lain tetap bisa scan.</p></div></div></details>
+
+<details class="masalah"><summary>Tiba-tiba diminta PIN lagi / keluar sendiri</summary>
+<div class="isi"><div><p><b>Penyebab:</b> PIN diganti, atau data browser terhapus (mode penyamaran / bersihkan riwayat).</p><p><b>Solusi:</b> masukkan PIN terbaru. Jangan pakai tab penyamaran (incognito).</p></div></div></details>
+
+<details class="masalah"><summary>Banner oranye "SCANNER UJI" atau "MODE UJI" muncul</summary>
+<div class="isi"><div>
+<p><b>"SCANNER UJI"</b> = kamu membuka <b>link uji</b> (ceritaryans.github.io). Tutup, lalu buka link resmi <b>komunitasfilmkupang.github.io/bakatumu/scan.html</b>.</p>
+<p><b>"MODE UJI"</b> di link resmi = koordinator belum menjalankan <b>Mulai LIVE</b>. Normal sebelum 10 Des malam.</p>
+</div></div></details>
+
+<details class="masalah"><summary>Tampilan berbeda dari panduan / tombol tidak ada</summary>
+<div class="isi"><div><p><b>Solusi:</b> refresh halaman. Kalau masih sama, tutup tab lalu buka link lagi. Halaman di HP kadang memakai versi lama sampai 10 menit.</p></div></div></details>
+
+<details class="masalah"><summary>Halaman lama terbuka / "Tidak bisa menghubungi server"</summary>
+<div class="isi"><div><p><b>Penyebab:</b> sinyal lemah, atau server baru "bangun" (request pertama bisa 5–10 detik).</p><p><b>Solusi:</b> tunggu sebentar lalu refresh. Buka halaman ±5 menit sebelum pintu dibuka supaya server sudah siap.</p></div></div></details>
+</div>
+
+<div class="kelompok" data-kelompok>
+<h3>🔎 Meja GForm: cari peserta</h3>
+
+<details class="masalah"><summary>Nama pendaftar GForm tidak ketemu</summary>
+<div class="isi"><div>
+<ul>
+  <li>Coba <b>awal email</b> (tanpa @) atau <b>4 angka akhir WA</b>. Ejaan nama sering berbeda.</li>
+  <li>Ketik sebagian nama saja (min. 3 huruf), mis. "maria" bukan "Maria Yosefina D."</li>
+  <li>Baru mengisi GForm? Datanya masuk paling lambat 30 menit kemudian.</li>
+  <li>Tetap tidak ada → <b>Daftarkan di sini</b> + centang "Mengaku sudah daftar GForm".</li>
+</ul>
+</div><figure><img src="img/panduan/s9-daftar-sini.jpg" alt="Daftarkan di sini" loading="lazy"></figure></div></details>
+
+<details class="masalah"><summary>Hasil cari banyak / ada nama mirip</summary>
+<div class="isi"><div><p><b>Solusi:</b> cocokkan email dan WA tersamar di tiap hasil. Tanya peserta <i>"email-nya diawali huruf apa?"</i> atau 4 angka akhir WA. Hasil bertanda <b>"✓ sudah masuk sesi ini"</b> berarti orang itu sudah tercatat.</p></div><figure><img src="img/panduan/s7-cari.jpg" alt="Hasil cari" loading="lazy"></figure></div></details>
+
+<details class="masalah"><summary>"Ketik minimal 3 huruf…"</summary>
+<div class="isi"><div><p><b>Solusi:</b> ketik minimal 3 huruf nama/email, atau 3–4 angka terakhir WA.</p></div></div></details>
+
+<details class="masalah"><summary>Salah check-in orang lain</summary>
+<div class="isi"><div><p><b>Solusi:</b> tidak perlu panik. Check-in orang yang benar juga, lalu catat kejadiannya (nama keduanya + jam) dan laporkan ke koordinator untuk dirapikan di spreadsheet setelah acara.</p></div></div></details>
+</div>
+
+<div class="kelompok" data-kelompok>
+<h3>🎟️ Peserta: daftar &amp; tiket</h3>
+
+<details class="masalah"><summary>"Nomor WA belum lengkap" / "Nomor WA tidak valid"</summary>
+<div class="isi"><div><p><b>Solusi:</b> tulis nomor lengkap 10–13 digit, diawali 08 (atau +62). Spasi dan tanda strip boleh. Tidak punya WA → minta petugas <b>Daftarkan di sini</b>.</p></div><figure><img src="img/panduan/p8-error-wa.jpg" alt="Error nomor WA" loading="lazy"></figure></div></details>
+
+<details class="masalah"><summary>"… wajib diisi" / "Centang persetujuan dulu"</summary>
+<div class="isi"><div><p><b>Solusi:</b> semua pertanyaan wajib diisi. Gulir ke atas, cari isian yang masih "— pilih —", lalu centang kotak persetujuan.</p></div></div></details>
+
+<details class="masalah"><summary>Tombol simpan malah membuka menu WhatsApp / bagikan</summary>
+<div class="isi"><div><p>Di <b>iPhone</b> itu normal: pilih <b>Simpan Gambar</b> di menu itu. Di <b>Android</b> tombol langsung mengunduh. Kalau masih muncul menu, refresh halaman supaya dapat versi terbaru, atau screenshot saja.</p></div><figure><img src="img/panduan/p5-simpan-iphone.jpg" alt="Panduan iPhone" loading="lazy"></figure></div></details>
+
+<details class="masalah"><summary>Tiket tidak ketemu di galeri</summary>
+<div class="isi"><div><p><b>Android:</b> buka <b>File / My Files → Download</b> (nama file tiket-KFK-….png), atau album Download di Galeri. <b>iPhone:</b> app Foto → Terbaru. Atau buka lagi link pendaftaran: tiket ada di kotak "Tiket tersimpan di HP ini".</p></div><figure><img src="img/panduan/p7-tiket-tersimpan.jpg" alt="Tiket tersimpan" loading="lazy"></figure></div></details>
+
+<details class="masalah"><summary>Tidak bisa simpan karena dibuka dari WhatsApp / Instagram</summary>
+<div class="isi"><div><p><b>Solusi:</b> screenshot layar tiket sampai QR terlihat utuh. Atau ketuk ⋮ / ⋯ → <b>Buka di browser</b>, lalu simpan di sana.</p></div><figure><img src="img/panduan/p6-dari-wa.jpg" alt="Dari WhatsApp" loading="lazy"></figure></div></details>
+
+<details class="masalah"><summary>Tiket hilang / HP mati di pintu</summary>
+<div class="isi"><div><p><b>Solusi:</b> sebut nama ke petugas → <b>Cari manual</b> → Check-in (🔵). Atau daftar lagi dengan <b>nama + WA yang sama persis</b>: QR yang sama akan muncul lagi.</p></div></div></details>
+
+<details class="masalah"><summary>"Kamu sudah terdaftar — ini tiketmu yang sama"</summary>
+<div class="isi"><div><p>Bukan error. Nama + WA itu sudah pernah mendaftar, jadi sistem menampilkan tiket yang sama, tidak membuat tiket ganda. Untuk anggota keluarga, pastikan <b>namanya berbeda</b>.</p></div></div></details>
+
+<details class="masalah"><summary>Tiket bertuliskan "TIKET UJI" / banner "LINK UJI"</summary>
+<div class="isi"><div><p><b>Penyebab:</b> daftar lewat link uji, atau sebelum sistem LIVE. Tiket ini tidak berlaku di hari H.</p><p><b>Solusi:</b> daftar ulang di link resmi <b>komunitasfilmkupang.github.io/bakatumu</b>.</p></div></div></details>
+
+<details class="masalah"><summary>"Terlalu banyak percobaan. Coba lagi beberapa menit lagi."</summary>
+<div class="isi"><div><p><b>Penyebab:</b> lebih dari 40 pendaftaran dari satu nomor WA dalam 10 menit (pengaman spam).</p><p><b>Solusi:</b> tunggu beberapa menit. Untuk rombongan besar, bagi pendaftaran ke beberapa nomor WA.</p></div></div></details>
+
+<details class="masalah"><summary>Halaman daftar tidak muncul isiannya ("Memuat isian…" terus)</summary>
+<div class="isi"><div><p><b>Penyebab:</b> sinyal lemah, atau server baru "bangun".</p><p><b>Solusi:</b> tunggu 10 detik lalu refresh. Masih sama → coba sinyal lain (Wi-Fi venue / data seluler).</p></div></div></details>
+</div>
+
+<div class="kelompok" data-kelompok>
+<h3>🗂️ Koordinator: spreadsheet</h3>
+
+<details class="masalah"><summary>Menu "Ticketing" tidak muncul di spreadsheet</summary>
+<div class="isi"><div><p><b>Solusi:</b> refresh tab spreadsheet dan tunggu ±5–10 detik. Pastikan memakai akun Google yang punya akses <b>Editor</b>.</p></div></div></details>
+
+<details class="masalah"><summary>Muncul "Authorization required" saat klik menu</summary>
+<div class="isi"><div><p><b>Solusi:</b> Continue → pilih akun → kalau muncul "Google hasn't verified this app": Advanced → Go to … → <b>Allow</b>. Setelah itu <b>klik menunya sekali lagi</b>; menu pertama biasanya tidak lanjut otomatis.</p></div></div></details>
+
+<details class="masalah"><summary>Muncul peringatan "You're trying to edit a protected range"</summary>
+<div class="isi"><div><p>Itu pengaman untuk tab pink/abu-abu. Pilih <b>Cancel</b>. Yang boleh diedit hanya tab hijau.</p></div></div></details>
+
+<details class="masalah"><summary>Angka laporan aneh / sesi baru tidak muncul</summary>
+<div class="isi"><div><p><b>Solusi:</b> <b>Ticketing → Perbarui laporan</b>. Wajib dijalankan setelah mengubah tab SESI atau FORM.</p></div></div></details>
+
+<details class="masalah"><summary>PENGATURAN → GFORM_IMPOR_TERAKHIR berisi "GAGAL"</summary>
+<div class="isi"><div><p><b>Penyebab:</b> tab GFORM kehilangan akses ke spreadsheet respons GForm, atau judul pertanyaan GForm diubah.</p><p><b>Solusi:</b> buka tab GFORM, klik sel A1 → <b>Allow access</b> kalau diminta. Kalau judul pertanyaan diubah, hubungi kontak teknis.</p></div></div></details>
+
+<details class="masalah"><summary>Terlanjur menekan "Mulai LIVE" sebelum waktunya</summary>
+<div class="isi"><div><p><b>Solusi:</b> <b>Ticketing → Darurat: kembali ke mode UJI</b>. Data tidak hilang. Jalankan Mulai LIVE lagi saat sudah siap.</p></div></div></details>
+
+<details class="masalah"><summary>Mau ganti PIN (mis. PIN tersebar)</summary>
+<div class="isi"><div><p><b>Solusi:</b> tab PENGATURAN → baris PIN_PETUGAS → ganti angkanya (4–6 digit). Petugas lalu menekan "Keluar / ganti PIN" dan memasukkan PIN baru.</p></div></div></details>
+
+<details class="masalah"><summary>"Server sibuk, coba lagi"</summary>
+<div class="isi"><div><p><b>Penyebab:</b> banyak scan bersamaan atau impor GForm sedang berjalan (beberapa detik).</p><p><b>Solusi:</b> halaman otomatis mencoba ulang. Kalau masih muncul, ulangi beberapa detik kemudian.</p></div></div></details>
+
+<details class="masalah"><summary>Sponsor minta data peserta</summary>
+<div class="isi"><div><p><b>Jangan bagikan spreadsheet operasional.</b> Pakai <b>Ticketing → Buat laporan untuk pihak luar</b>: file baru berisi angka + grafik tanpa nama/WA/email.</p></div></div></details>
+</div>
+
+<div class="catatan" style="margin-top:22px"><b>Masih bingung?</b> Hubungi koordinator (K Yedi), atau kontak teknis yang tertulis di kartu petugas. Kirim screenshot layar supaya cepat dibantu.</div>
+</section>
+
+<p class="kecil tengah" style="margin-top:28px">Buku Panduan Ticketing · BAKATUMU 2026 · Komunitas Film Kupang</p>
+
+<script>
+(function () {
+  var bagian = ['cepat', 'lengkap', 'masalah'];
+  function buka(id, gulir) {
+    if (bagian.indexOf(id) < 0) id = 'cepat';
+    bagian.forEach(function (b) { document.getElementById(b).classList.toggle('aktif', b === id); });
+    document.querySelectorAll('.nav a').forEach(function (a) { a.classList.toggle('aktif', a.getAttribute('data-ke') === id); });
+    if (gulir) window.scrollTo(0, document.querySelector('.nav').offsetTop);
+  }
+  function dariHash() {
+    var h = location.hash.slice(1);
+    if (h.indexOf('l-') === 0) { buka('lengkap'); var el = document.getElementById(h); if (el) setTimeout(function () { el.scrollIntoView(); }, 0); return; }
+    buka(h || 'cepat', !!h);
+  }
+  window.addEventListener('hashchange', dariHash);
+  dariHash();
+
+  // Pencarian di "Kalau ada masalah"
+  var input = document.getElementById('cariMasalah');
+  input.addEventListener('input', function () {
+    var q = input.value.trim().toLowerCase(), ada = 0;
+    document.querySelectorAll('details.masalah').forEach(function (d) {
+      var cocok = !q || (d.textContent + ' ' + (d.getAttribute('data-kata') || '')).toLowerCase().indexOf(q) >= 0;
+      d.style.display = cocok ? '' : 'none';
+      if (cocok) ada++;
+      d.open = !!q && cocok;
+    });
+    document.querySelectorAll('[data-kelompok]').forEach(function (k) {
+      var terlihat = Array.prototype.some.call(k.querySelectorAll('details.masalah'), function (d) { return d.style.display !== 'none'; });
+      k.style.display = terlihat ? '' : 'none';
+    });
+    document.getElementById('kosongCari').style.display = ada ? 'none' : 'block';
+  });
+  // Saat cetak, buka semua masalah
+  window.addEventListener('beforeprint', function () { document.querySelectorAll('details.masalah').forEach(function (d) { d.open = true; }); });
+})();
+</script>
+</body>
+</html>
