@@ -1561,16 +1561,19 @@ function perbaruiLaporan_() {
   var pilihanLama = S.getRange('B1').getDisplayValue();
   S.clear(); S.getRange('B1').clearDataValidations();
   S.getRange('A1').setValue('Pilih sesi ▶').setFontWeight('bold');
+  // Dropdown berisi NAMA sesi (mis. "Day 1 - Screening 1"), lebih jelas daripada kode. Kode dicari di C1 untuk rumus.
+  var namaSesi = sesi.map(function (x) { return x.nama || x.kode; });
+  var lama = namaSesi.indexOf(pilihanLama) >= 0 ? pilihanLama : (kolomSesi.indexOf(pilihanLama) >= 0 ? namaSesi[kolomSesi.indexOf(pilihanLama)] : '');
   var b1 = S.getRange('B1');
-  b1.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(ss.getSheetByName(TAB.SESI).getRange('A2:A'), true).build());
-  b1.setValue(kolomSesi.indexOf(pilihanLama) >= 0 ? pilihanLama : (kolomSesi[0] || ''))
-    .setFontWeight('bold').setFontSize(14).setBackground('#fef3c7');
-  S.getRange('C1').setFormula('=IFERROR(VLOOKUP(B1,SESI!A:B,2,FALSE),"")').setFontWeight('bold');
+  if (namaSesi.length) b1.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(namaSesi, true).setAllowInvalid(false).build());
+  b1.setValue(lama || namaSesi[0] || '').setFontWeight('bold').setFontSize(14).setBackground('#fef3c7');
+  S.getRange('C1').setFormula('=IFERROR(INDEX(SESI!A2:A,MATCH(B1,SESI!B2:B,0)),"")').setFontColor('#9ca3af');
+  S.getRange('D1').setValue('← klik sel kuning, pilih sesi dari daftar').setFontColor('#9ca3af').setFontStyle('italic');
   S.getRange('A2').setValue('Kedatangan (orang unik)');
-  S.getRange('B2').setFormula('=IFERROR(ROWS(UNIQUE(FILTER(SCAN!C2:C,SCAN!F2:F=$B$1,(SCAN!I2:I="MASUK")+(SCAN!I2:I="MANUAL")+(SCAN!I2:I="OTOMATIS"),SCAN!K2:K=' + MODE + '))),0)').setFontWeight('bold');
+  S.getRange('B2').setFormula('=IFERROR(ROWS(UNIQUE(FILTER(SCAN!C2:C,SCAN!F2:F=$C$1,(SCAN!I2:I="MASUK")+(SCAN!I2:I="MANUAL")+(SCAN!I2:I="OTOMATIS"),SCAN!K2:K=' + MODE + '))),0)').setFontWeight('bold');
   S.getRange('A4:F4').setValues([['waktu scan', 'nama', 'token', 'status', 'perangkat', 'id peserta']])
     .setFontWeight('bold').setBackground('#1f2937').setFontColor('#ffffff');
-  S.getRange('A5').setFormula('=IFERROR(SORT(FILTER({SCAN!A2:A,SCAN!E2:E,SCAN!C2:C,SCAN!I2:I,SCAN!J2:J,SCAN!D2:D},SCAN!F2:F=$B$1,SCAN!K2:K=' + MODE +
+  S.getRange('A5').setFormula('=IFERROR(SORT(FILTER({SCAN!A2:A,SCAN!E2:E,SCAN!C2:C,SCAN!I2:I,SCAN!J2:J,SCAN!D2:D},SCAN!F2:F=$C$1,SCAN!K2:K=' + MODE +
     ',SCAN!I2:I<>"TIDAK DIKENAL"),1,TRUE),"Belum ada scan di sesi ini")');
   S.getRange('A5:A').setNumberFormat('yyyy-mm-dd hh:mm:ss');
   S.setFrozenRows(4);
