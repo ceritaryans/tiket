@@ -55,6 +55,7 @@
     <label for="pilihSesi" style="margin-top:0">Sesi</label>
     <select id="pilihSesi"></select>
     <div class="saran" id="saran"></div>
+    <p class="kecil" style="margin:8px 0 0">Cukup <b>1× scan per hari</b>: peserta otomatis tercatat di sesi ini dan sesi-sesi berikutnya hari itu.</p>
   </div>
 
   <video id="video" class="sembunyi"></video>
@@ -325,6 +326,8 @@
   function hasilScan(r, jalur) {
     var manual = jalur === 'ketik';
     var s = cariSesi(r.sesi), sesiTeks = 'Sesi ' + r.sesi + (s ? ' · ' + s.nama : '');
+    // 1× scan per hari: tampilkan semua sesi yang ikut tercatat (mis. "Tercatat: Screening 1 + Screening 2")
+    if (r.sesi_ikut && r.sesi_ikut.length > 1) sesiTeks = 'Tercatat: ' + r.sesi_ikut.map(function (x) { return x.nama; }).join(' + ');
     if (r.status === 'MASUK') {
       bunyi('hijau'); tampilOverlay('#15803d', '🟢', 'MASUK', r.nama, sesiTeks + (manual ? ' · input manual' : ''), 2200);
     } else if (r.status === 'MANUAL') {
