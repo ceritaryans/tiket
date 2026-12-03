@@ -31,3 +31,9 @@ img.tiket { width: 100%; border-radius: 14px; display: block; }
 .daftar-tiket { list-style: none; padding: 0; margin: 0; }
 .daftar-tiket button { margin-top: 8px; font-size: 16px; text-align: left; }
 @media print { .banner-uji, .tanpa-cetak { display: none !important; } }
+.panduan-simpan { text-align: left; background: #2a2236; border-left: 4px solid var(--aksen); border-radius: 12px; padding: 12px 14px; margin: 0 0 4px; }
+.panduan-simpan .judul-panduan { margin: 0 0 6px; font-weight: 800; font-size: 17px; }
+.panduan-simpan ol { margin: 0 0 6px; padding-left: 20px; line-height: 1.45; }
+.panduan-simpan li { margin: 2px 0; }
+.pesan-simpan { background: #14301f; color: #bbf7d0; border-radius: 10px; padding: 10px 12px; margin: 8px 0 12px; text-align: left; }
+img.tiket { margin-top: 4px; }

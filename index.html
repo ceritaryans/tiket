@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#15121c">
 <title>Daftar · BAKATUMU</title>
-<link rel="stylesheet" href="css/tiket.css?v=10">
+<link rel="stylesheet" href="css/tiket.css?v=11">
 </head>
 <body>
 <div id="bannerUji" class="banner-uji sembunyi">MODE UJI — data percobaan, boleh dicoba sepuasnya</div>
-<div class="header-acara"><img src="img/bakatumu-header.jpg?v=10" alt="BAKATUMU" width="1200" height="300"></div>
+<div class="header-acara"><img src="img/bakatumu-header.jpg?v=11" alt="BAKATUMU" width="1200" height="300"></div>
 
 <h1 id="judul">Daftar Penonton</h1>
 <p class="sub"><span id="tagline">Pemutaran Film &amp; Diskusi · 11–12 Desember 2026</span> · Komunitas Film Kupang<br>Isi data di bawah untuk mendapat tiket QR (gratis).</p>
@@ -34,21 +34,28 @@
 <section id="hasil" class="sembunyi">
   <div class="kartu tengah">
     <p id="statusDaftar" style="margin-top:0"></p>
+    <div class="panduan-simpan">
+      <p class="judul-panduan">📌 Simpan tiket ini sekarang</p>
+      <ol id="langkahSimpan"></ol>
+      <p class="kecil">Di pintu masuk, tunjukkan QR ini ke petugas.</p>
+    </div>
+    <button id="simpanGambar">⬇️ Simpan tiket ke HP</button>
+    <p id="pesanSimpan" class="pesan-simpan sembunyi"></p>
     <img id="gambarTiket" class="tiket" alt="Tiket QR">
-    <p class="kecil">Screenshot atau simpan gambar ini, tunjukkan di pintu masuk.<br>Di iPhone: tekan lama gambar → Simpan ke Foto.</p>
-    <button id="simpanGambar">Simpan gambar tiket</button>
+    <button id="bagikanTiket" class="sekunder sembunyi">Kirim tiket lewat WhatsApp / lainnya</button>
     <button id="daftarLagi" class="sekunder">Daftarkan orang lain</button>
+    <p class="kecil">Tiket juga tersimpan otomatis di browser HP ini: buka lagi link pendaftaran, tiketmu muncul di bagian atas. Screenshot juga boleh, asal QR terlihat utuh.</p>
   </div>
 </section>
 
-<script src="vendor/qrcode.js?v=10"></script>
-<script src="js/config.js?v=10"></script>
-<script src="js/api.js?v=10"></script>
+<script src="vendor/qrcode.js?v=11"></script>
+<script src="js/config.js?v=11"></script>
+<script src="js/api.js?v=11"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var info = { nama_event: '', mode: 'UJI' }, tiketBlob = null, tiketNama = 'tiket.png';
-  var logo = new Image(); logo.src = 'img/bakatumu-header.jpg?v=10'; // digambar di atas tiket
+  var logo = new Image(); logo.src = 'img/bakatumu-header.jpg?v=11'; // digambar di atas tiket
   // Lama isi form (data perbandingan): dari isian pertama sampai tombol kirim.
   var mulaiIsi = 0;
   ['input', 'change'].forEach(function (e) { $('form').addEventListener(e, function () { if (!mulaiIsi) mulaiIsi = Date.now(); }); });
@@ -148,7 +155,9 @@
     var canvas = gambarTiket(r);
     $('gambarTiket').src = canvas.toDataURL('image/png');
     tiketNama = 'tiket-' + r.token + '.png';
-    canvas.toBlob(function (b) { tiketBlob = b; });
+    tiketBlob = null;
+    canvas.toBlob(function (b) { tiketBlob = b; siapkanPanduan(); });
+    siapkanPanduan();
     $('form').classList.add('sembunyi');
     $('hasil').classList.remove('sembunyi');
     window.scrollTo(0, 0);
@@ -198,17 +207,78 @@
     return t + '…';
   }
 
-  $('simpanGambar').onclick = function () {
-    if (!tiketBlob) return;
-    var file = null;
-    try { file = new File([tiketBlob], tiketNama, { type: 'image/png' }); } catch (e) {}
-    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file], title: 'Tiket' }).catch(function () {});
-      return;
+  /* ---------- Simpan tiket ----------
+     Android & laptop: unduh langsung (masuk folder Download / Galeri), TANPA menu bagikan.
+     iPhone/iPad: satu-satunya jalan ke app Foto adalah menu bagikan → "Simpan Gambar", jadi itu yang dipakai + panduannya.
+     Dibuka dari dalam WhatsApp/Instagram: unduhan sering diblokir → sarankan screenshot / buka di Chrome-Safari. */
+  var ua = navigator.userAgent || '';
+  var diIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var diAndroid = /Android/.test(ua);
+  var diAplikasi = typeof inAppBrowser === 'function' && inAppBrowser();
+  function berkasTiket() {
+    try { return new File([tiketBlob], tiketNama, { type: 'image/png' }); } catch (e) { return null; }
+  }
+  function bisaBagikan() {
+    var f = tiketBlob && berkasTiket();
+    return !!(f && navigator.canShare && navigator.canShare({ files: [f] }));
+  }
+  function langkah(daftar) {
+    var ol = $('langkahSimpan'); ol.innerHTML = '';
+    daftar.forEach(function (t) { var li = document.createElement('li'); li.innerHTML = t; ol.appendChild(li); });
+  }
+  function siapkanPanduan() {
+    $('pesanSimpan').classList.add('sembunyi');
+    if (diAplikasi) {
+      $('simpanGambar').textContent = '⬇️ Coba simpan tiket';
+      langkah([
+        'Kamu membuka link ini dari dalam <b>WhatsApp / Instagram</b>, yang sering memblokir unduhan.',
+        'Cara paling aman: <b>screenshot</b> layar ini sampai QR terlihat utuh.',
+        'Atau buka link ini di <b>' + (diIOS ? 'Safari' : 'Chrome') + '</b> (ikon ⋮ / ⋯ → Buka di browser), lalu simpan di sana.'
+      ]);
+    } else if (diIOS) {
+      $('simpanGambar').textContent = '⬇️ Simpan tiket ke Foto';
+      langkah([
+        'Ketuk tombol <b>Simpan tiket ke Foto</b> di bawah.',
+        'Di menu yang muncul, pilih <b>Simpan Gambar</b> (Save Image). Tiket masuk ke app <b>Foto</b>.',
+        'Tidak muncul? <b>Tekan lama gambar tiket</b> → <b>Simpan ke Foto</b>.'
+      ]);
+    } else {
+      $('simpanGambar').textContent = '⬇️ Simpan tiket ke HP';
+      langkah([
+        'Ketuk tombol <b>Simpan tiket ke HP</b> di bawah.',
+        'Tiket langsung terunduh ke folder <b>Download</b> dan muncul di <b>Galeri</b> (album Download).',
+        'Tidak ketemu? <b>Screenshot</b> layar ini sampai QR terlihat utuh.'
+      ]);
     }
+    // Tombol "Kirim lewat WhatsApp" untuk rombongan (bukan iPhone: di sana tombol simpan sudah membuka menu bagikan)
+    $('bagikanTiket').classList.toggle('sembunyi', diIOS || !navigator.canShare);
+  }
+  function pesan(t) { var p = $('pesanSimpan'); p.innerHTML = t; p.classList.remove('sembunyi'); }
+  function unduh() {
     var a = document.createElement('a');
     a.href = URL.createObjectURL(tiketBlob); a.download = tiketNama;
     document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+  }
+
+  $('simpanGambar').onclick = function () {
+    if (!tiketBlob) { pesan('Tiket masih disiapkan, coba ketuk lagi sebentar lagi.'); return; }
+    if (diIOS && bisaBagikan()) {
+      navigator.share({ files: [berkasTiket()] })
+        .then(function () { pesan('✅ Kalau tadi memilih <b>Simpan Gambar</b>, tiket sudah ada di app <b>Foto</b>.'); })
+        .catch(function () { pesan('Menu ditutup. Ketuk lagi lalu pilih <b>Simpan Gambar</b>, atau tekan lama gambar tiket → <b>Simpan ke Foto</b>.'); });
+      return;
+    }
+    if (diIOS) { pesan('Tekan lama gambar tiket di bawah → <b>Simpan ke Foto</b>.'); return; }
+    unduh();
+    pesan(diAplikasi
+      ? 'Kalau tidak ada tanda unduhan, <b>screenshot</b> layar ini atau buka link di Chrome.'
+      : '✅ Tiket diunduh. Cek notifikasi unduhan, atau buka <b>Galeri</b> / <b>File → Download</b>.');
+  };
+
+  $('bagikanTiket').onclick = function () {
+    if (!bisaBagikan()) { pesan('HP ini tidak mendukung kirim langsung. Simpan tiket dulu, lalu kirim fotonya lewat WhatsApp.'); return; }
+    navigator.share({ files: [berkasTiket()], title: 'Tiket ' + (info.nama_event || '') }).catch(function () {});
   };
 
   $('daftarLagi').onclick = function () {
