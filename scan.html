@@ -206,7 +206,7 @@
   function gantiSesi(kode) {
     var s = cariSesi(kode);
     if (kode === sesiKini) return;
-    if (confirm('Pindah ke ' + (s ? s.kode + ' · ' + s.nama : kode) + '?')) setSesi(kode);
+    if (tanya('Pindah ke ' + (s ? s.kode + ' · ' + s.nama : kode) + '?')) setSesi(kode);
     else $('pilihSesi').value = sesiKini;
   }
   $('pilihSesi').addEventListener('change', function () { gantiSesi(this.value); });
@@ -220,6 +220,21 @@
       Kamera.berhenti(); $('video').classList.add('sembunyi'); $('tombolKamera').textContent = '▶ Mulai kamera';
       return;
     }
+    mulaiKamera();
+  };
+
+  // Pop-up konfirmasi (Pindah sesi / Check-in / Daftar) atau pindah ke aplikasi lain bisa membekukan kamera
+  // di sebagian HP (terutama iPhone). Kalau kamera sedang aktif, nyalakan ulang otomatis — petugas tidak perlu Jeda → Mulai.
+  function nyalakanUlangKamera() {
+    if (!Kamera.aktif() || membukaKamera) return;
+    Kamera.berhenti();
+    setTimeout(mulaiKamera, 200);
+  }
+  function tanya(pesan) { var ok = confirm(pesan); nyalakanUlangKamera(); return ok; }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') nyalakanUlangKamera(); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) nyalakanUlangKamera(); });
+
+  function mulaiKamera() {
     membukaKamera = true; $('tombolKamera').disabled = true;
     $('tombolKamera').textContent = 'Membuka kamera…';
     $('video').classList.remove('sembunyi');
@@ -234,7 +249,7 @@
         alert('Kamera gagal: ' + e.message + '\n\nCoba tekan Mulai kamera sekali lagi (sekali saja, tunggu). Sementara itu pakai input token manual.');
       })
       .then(function () { membukaKamera = false; $('tombolKamera').disabled = false; });
-  };
+  }
 
   /* ---------- Manual ---------- */
   $('tokenManual').addEventListener('input', function () {
@@ -312,7 +327,7 @@
         b.type = 'button'; b.className = 'sekunder'; b.textContent = 'Check-in';
         b.style.cssText = 'width:auto;margin:0;padding:8px 12px;font-size:15px;white-space:nowrap;flex:none';
         b.onclick = function () {
-          if (!confirm('Check-in ' + h.nama + ' (' + kontak + ') ke sesi ' + sesiKini + '?')) { $('qCari').focus(); return; }
+          if (!tanya('Check-in ' + h.nama + ' (' + kontak + ') ke sesi ' + sesiKini + '?')) { $('qCari').focus(); return; }
           prosesToken(h.token, 'cari');
           ul.innerHTML = ''; $('qCari').value = ''; $('qCari').focus();
         };
@@ -327,7 +342,7 @@
     ev.preventDefault(); siapkanAudio();
     var nama = $('dpNama').value.trim(), wa = $('dpWa').value.trim();
     if (!nama) { alert('Nama wajib diisi.'); return; }
-    if (!confirm('Daftarkan "' + nama + '" dan langsung check-in ke sesi ' + sesiKini + '?')) return;
+    if (!tanya('Daftarkan "' + nama + '" dan langsung check-in ke sesi ' + sesiKini + '?')) return;
     var p = kirim({ aksi: 'daftarpetugas', nama: nama, wa: wa, gform_tidak_ketemu: $('dpGform').checked }, nama, 'daftar');
     if (p) p.then(function (r) { if (r && r.ok) { $('dpNama').value = ''; $('dpWa').value = ''; $('dpGform').checked = false; $('kotakDaftar').open = false; } });
   });
