@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#15121c">
 <title>Daftar · BAKATUMU</title>
-<link rel="stylesheet" href="css/tiket.css?v=12">
+<link rel="stylesheet" href="css/tiket.css?v=13">
 </head>
 <body>
 <div id="bannerUji" class="banner-uji sembunyi">MODE UJI — data percobaan, boleh dicoba sepuasnya</div>
-<div class="header-acara"><img src="img/bakatumu-header.jpg?v=12" alt="BAKATUMU" width="1200" height="300"></div>
+<div class="header-acara"><img src="img/bakatumu-header.jpg?v=13" alt="BAKATUMU" width="1200" height="300"></div>
 
 <h1 id="judul">Daftar Penonton</h1>
 <p class="sub"><span id="tagline">Pemutaran Film &amp; Diskusi · 11–12 Desember 2026</span> · Komunitas Film Kupang<br>Isi data di bawah untuk mendapat tiket QR (gratis).</p>
@@ -48,14 +48,14 @@
   </div>
 </section>
 
-<script src="vendor/qrcode.js?v=12"></script>
-<script src="js/config.js?v=12"></script>
-<script src="js/api.js?v=12"></script>
+<script src="vendor/qrcode.js?v=13"></script>
+<script src="js/config.js?v=13"></script>
+<script src="js/api.js?v=13"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var info = { nama_event: '', mode: 'UJI' }, tiketBlob = null, tiketNama = 'tiket.png';
-  var logo = new Image(); logo.src = 'img/bakatumu-header.jpg?v=12'; // digambar di atas tiket
+  var logo = new Image(); logo.src = 'img/bakatumu-header.jpg?v=13'; // digambar di atas tiket
   // Lama isi form (data perbandingan): dari isian pertama sampai tombol kirim.
   var mulaiIsi = 0;
   ['input', 'change'].forEach(function (e) { $('form').addEventListener(e, function () { if (!mulaiIsi) mulaiIsi = Date.now(); }); });

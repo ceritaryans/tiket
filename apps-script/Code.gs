@@ -243,6 +243,10 @@ function sesiMenurutJadwal_(daftarSesi, bukaMenit, now) {
   var urut = daftarSesi.filter(function (s) { return !isNaN(waktuSesi_(s)); })
     .sort(function (a, b) { return waktuSesi_(a) - waktuSesi_(b); });
   if (!urut.length) return '';
+  // Utamakan sesi HARI INI (mis. hari 2 jam 17.00 → sesi pertama hari 2, bukan sesi terakhir hari 1)
+  var hariIni = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
+  var hari = urut.filter(function (s) { return s.tanggal === hariIni; });
+  if (hari.length) urut = hari;
   var pilih = urut[0].kode, t = now.getTime();
   urut.forEach(function (s) { if (t >= waktuSesi_(s) - bukaMenit * 60000) pilih = s.kode; });
   return pilih;

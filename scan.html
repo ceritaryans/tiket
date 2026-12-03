@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#15121c">
 <meta name="robots" content="noindex">
 <title>Scanner · BAKATUMU</title>
-<link rel="stylesheet" href="css/tiket.css?v=12">
+<link rel="stylesheet" href="css/tiket.css?v=13">
 <style>
   #sesiAktif { margin: 0 -16px; padding: 14px 16px; text-align: center; color: #fff; }
   #sesiAktif .kode { font-size: 14px; opacity: .85; letter-spacing: 1px; }
@@ -34,7 +34,7 @@
 
 <!-- Layar PIN -->
 <section id="layarPin">
-  <div class="header-acara"><img src="img/bakatumu-header.jpg?v=12" alt="BAKATUMU" width="1200" height="300"></div>
+  <div class="header-acara"><img src="img/bakatumu-header.jpg?v=13" alt="BAKATUMU" width="1200" height="300"></div>
   <h1>Scanner Petugas</h1>
   <p class="sub" id="namaEvent"></p>
   <form id="formPin" class="kartu">
@@ -55,7 +55,6 @@
     <label for="pilihSesi" style="margin-top:0">Sesi</label>
     <select id="pilihSesi"></select>
     <div class="saran" id="saran"></div>
-    <p class="kecil" style="margin:8px 0 0">Cukup <b>1× scan per hari</b>: peserta otomatis tercatat di sesi ini dan sesi-sesi berikutnya hari itu.</p>
   </div>
 
   <video id="video" class="sembunyi"></video>
@@ -63,36 +62,35 @@
   <p id="infoKamera" class="kecil tengah" style="margin:6px 0 0"></p>
 
   <form id="formManual" class="kartu">
-    <label for="tokenManual" style="margin-top:0">Input token manual</label>
+    <label for="tokenManual" style="margin-top:0">Ketik kode tiket</label>
     <div class="baris">
       <span class="prefiks">KFK-</span>
       <input id="tokenManual" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXXX">
     </div>
-    <button type="submit" class="sekunder">Cek token</button>
+    <button type="submit" class="sekunder">Cek</button>
   </form>
 
   <form id="formCari" class="kartu">
-    <label for="qCari" style="margin-top:0">Cari manual (slip GForm / QR hilang / HP mati)</label>
-    <input id="qCari" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Email, nama, atau 4 angka akhir WA">
-    <p class="kecil" style="margin:6px 0 0">Laptop: ketik → <b>Enter</b> (cari) → <b>Enter</b> (check-in hasil teratas) → <b>Enter</b> (konfirmasi) → langsung slip berikutnya.</p>
+    <label for="qCari" style="margin-top:0">Cari nama</label>
+    <input id="qCari" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Nama / email / 4 angka akhir WA">
     <button type="submit" class="sekunder">Cari</button>
     <ul class="riwayat" id="hasilCari"></ul>
   </form>
 
   <details class="kartu" id="kotakDaftar">
-    <summary style="font-weight:600;cursor:pointer">Daftarkan di sini (peserta tanpa HP / belum daftar)</summary>
+    <summary style="font-weight:600;cursor:pointer">Daftarkan di sini</summary>
     <form id="formDaftarPetugas">
       <label for="dpNama">Nama</label>
       <input id="dpNama" type="text" maxlength="80" autocomplete="off">
       <label for="dpWa">Nomor WA (opsional)</label>
       <input id="dpWa" type="tel" inputmode="tel" autocomplete="off" placeholder="0812xxxxxxx">
-      <label class="cek"><input id="dpGform" type="checkbox"> Mengaku sudah daftar GForm, tapi tidak ketemu di Cari</label>
-      <button type="submit" class="sekunder">Daftar + langsung check-in</button>
+      <label class="cek"><input id="dpGform" type="checkbox"> Sudah daftar GForm (tidak ketemu)</label>
+      <button type="submit" class="sekunder">Daftar &amp; check-in</button>
     </form>
   </details>
 
   <div class="kartu">
-    <label style="margin-top:0">Scan terakhir (perangkat ini)</label>
+    <label style="margin-top:0">Scan terakhir</label>
     <ul class="riwayat" id="riwayat"><li class="kecil">Belum ada</li></ul>
   </div>
   <p class="kecil tengah"><span id="perangkat"></span> · <a href="#" id="gantiNama" style="color:var(--redup)">ganti nama</a> · <a href="#" id="keluar" style="color:var(--redup)">Keluar / ganti PIN</a></p>
@@ -100,10 +98,10 @@
 
 <div id="overlay" class="sembunyi"></div>
 
-<script src="vendor/jsQR.js?v=12"></script>
-<script src="js/config.js?v=12"></script>
-<script src="js/api.js?v=12"></script>
-<script src="js/kamera.js?v=12"></script>
+<script src="vendor/jsQR.js?v=13"></script>
+<script src="js/config.js?v=13"></script>
+<script src="js/api.js?v=13"></script>
+<script src="js/kamera.js?v=13"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -168,12 +166,27 @@
   function sesiJadwal() {
     var urut = info.sesi.filter(function (s) { return !isNaN(waktuSesi(s)); }).sort(function (a, b) { return waktuSesi(a) - waktuSesi(b); });
     if (!urut.length) return info.sesi.length ? info.sesi[0].kode : '';
-    var pilih = urut[0].kode, t = Date.now(), buka = (info.buka_pintu_menit || 30) * 60000;
+    var t = Date.now(), buka = (info.buka_pintu_menit || 30) * 60000;
+    // Utamakan sesi HARI INI (WITA): hari 2 jam 17.00 → sesi pertama hari 2, bukan sesi terakhir hari 1
+    var hariIni = new Date(t + 8 * 3600000).toISOString().slice(0, 10);
+    var hari = urut.filter(function (s) { return s.tanggal === hariIni; });
+    if (hari.length) urut = hari;
+    var pilih = urut[0].kode;
     urut.forEach(function (s) { if (t >= waktuSesi(s) - buka) pilih = s.kode; });
     return pilih;
   }
   function cariSesi(kode) { for (var i = 0; i < info.sesi.length; i++) if (info.sesi[i].kode === kode) return info.sesi[i]; return null; }
-  function labelSesi(s) { return s.kode + ' · ' + s.nama + ' (' + s.tanggal.slice(5) + ' ' + s.jam_mulai + ')'; }
+  function jam(x) { return String(x || '').replace(':', '.'); }
+  function labelSesi(s) { return (s.nama + ' - ' + jam(s.jam_mulai)).toUpperCase(); } // DAY 1 - SCREENING 1 - 17.30
+  /** "DAY 1 - SCREENING 1 + SCREENING 2" dari daftar sesi yang tercatat */
+  function ringkasSesi(daftar) {
+    var awal = '';
+    return daftar.map(function (x, i) {
+      var n = String(x.nama || x.kode || '').toUpperCase(), p = n.split(' - ');
+      if (i === 0) { awal = p.length > 1 ? p[0] : ''; return n; }
+      return (p.length > 1 && p[0] === awal) ? p.slice(1).join(' - ') : n;
+    }).join(' + ');
+  }
 
   function bukaScanner() {
     $('layarPin').classList.add('sembunyi'); $('layarScan').classList.remove('sembunyi');
@@ -185,8 +198,8 @@
   function setSesi(kode) {
     sesiKini = kode; $('pilihSesi').value = kode;
     var s = cariSesi(kode) || { kode: kode, nama: '' }, idx = Math.max(0, info.sesi.indexOf(s));
-    $('sesiKode').textContent = 'SESI AKTIF · ' + s.kode;
-    $('sesiNama').textContent = s.nama;
+    $('sesiKode').textContent = s.jam_mulai ? jam(s.jam_mulai) + (s.jam_selesai ? ' – ' + jam(s.jam_selesai) : '') : '';
+    $('sesiNama').textContent = String(s.nama || '').toUpperCase();
     $('sesiAktif').style.background = WARNA_SESI[idx % WARNA_SESI.length];
     perbaruiSaran();
   }
@@ -194,10 +207,11 @@
     var j = sesiJadwal(), s = cariSesi(j);
     if (!s) { $('saran').textContent = ''; return; }
     $('saran').innerHTML = '';
+    if (j === sesiKini) return; // sesuai jadwal: tidak perlu teks
     var t = document.createElement('span');
-    t.textContent = (j === sesiKini ? '✓ Sesuai jadwal: ' : 'Saran jadwal: ') + s.kode + ' · ' + s.nama;
+    t.textContent = 'Jadwal sekarang: ' + labelSesi(s);
     $('saran').appendChild(t);
-    if (j !== sesiKini) {
+    {
       var b = document.createElement('button'); b.className = 'sekunder'; b.textContent = 'Pakai';
       b.onclick = function () { gantiSesi(j); };
       $('saran').appendChild(b);
@@ -206,7 +220,7 @@
   function gantiSesi(kode) {
     var s = cariSesi(kode);
     if (kode === sesiKini) return;
-    if (tanya('Pindah ke ' + (s ? s.kode + ' · ' + s.nama : kode) + '?')) setSesi(kode);
+    if (tanya('Pindah ke ' + (s ? labelSesi(s) : kode) + '?')) setSesi(kode);
     else $('pilihSesi').value = sesiKini;
   }
   $('pilihSesi').addEventListener('change', function () { gantiSesi(this.value); });
@@ -241,7 +255,7 @@
     Kamera.mulai($('video'), function (data) { prosesToken(data); })
       .then(function (m) {
         $('tombolKamera').textContent = '⏸ Jeda kamera';
-        $('infoKamera').textContent = 'Arahkan QR ke tengah kamera, jarak ±20 cm. Pembaca: ' + (m === 'native' ? 'bawaan HP' : 'jsQR');
+        $('infoKamera').textContent = 'QR di tengah, ±20 cm · ' + (m === 'native' ? 'bawaan' : 'jsQR');
       })
       .catch(function (e) {
         Kamera.berhenti();
@@ -303,7 +317,7 @@
       .catch(function (e) {
         var m = String(e && e.message || '');
         // Pesan jaringan bawaan browser (Failed to fetch / Load failed / NetworkError) → bahasa yang dimengerti petugas
-        if (/fetch|load failed|network|HTTP 5|timeout/i.test(m)) m = 'Sinyal / internet bermasalah. Tunggu sebentar, lalu scan lagi. Kalau terus gagal: catat di kertas.';
+        if (/fetch|load failed|network|HTTP 5|timeout/i.test(m)) m = 'Sinyal bermasalah. Tunggu, lalu scan lagi.';
         bunyi('merah'); tampilOverlay('#7f1d1d', '⚠️', 'GAGAL KIRIM', label, m, 4000);
       })
       .then(function (r) { sibuk = false; if (data.token) terakhir[data.token] = Date.now(); return r; });
@@ -349,18 +363,17 @@
 
   function hasilScan(r, jalur) {
     var manual = jalur === 'ketik';
-    var s = cariSesi(r.sesi), sesiTeks = 'Sesi ' + r.sesi + (s ? ' · ' + s.nama : '');
-    // 1× scan per hari: tampilkan semua sesi yang ikut tercatat (mis. "Tercatat: Screening 1 + Screening 2")
-    if (r.sesi_ikut && r.sesi_ikut.length > 1) sesiTeks = 'Tercatat: ' + r.sesi_ikut.map(function (x) { return x.nama; }).join(' + ');
+    var s = cariSesi(r.sesi);
+    // 1× scan per hari: tampilkan sesi yang tercatat, ringkas (mis. "DAY 1 - SCREENING 1 + SCREENING 2")
+    var sesiTeks = (r.sesi_ikut && r.sesi_ikut.length) ? ringkasSesi(r.sesi_ikut) : (s ? String(s.nama).toUpperCase() : r.sesi);
     if (r.status === 'MASUK') {
-      bunyi('hijau'); tampilOverlay('#15803d', '🟢', 'MASUK', r.nama, sesiTeks + (manual ? ' · input manual' : ''), 2200);
+      bunyi('hijau'); tampilOverlay('#15803d', '🟢', 'MASUK', r.nama, sesiTeks, 2200);
     } else if (r.status === 'MANUAL') {
-      bunyi('hijau'); tampilOverlay('#1d4ed8', '🔵', 'MANUAL', r.nama,
-        sesiTeks + ' · ' + (jalur === 'daftar' ? 'didaftarkan petugas · token ' + r.token : 'check-in lewat cari manual'), jalur === 'cari' ? 1500 : 3500);
+      bunyi('hijau'); tampilOverlay('#1d4ed8', '🔵', 'MANUAL', r.nama, sesiTeks + (jalur === 'daftar' ? ' · kode ' + r.token : ''), jalur === 'cari' ? 1500 : 3500);
     } else if (r.status === 'SUDAH MASUK') {
-      bunyi('kuning'); tampilOverlay('#a16207', '🟡', 'SUDAH MASUK', r.nama, sesiTeks + (r.pertama_masuk ? ' · pertama ' + r.pertama_masuk : '') + ' · boleh masuk, tidak dihitung dobel', 3000);
+      bunyi('kuning'); tampilOverlay('#a16207', '🟡', 'SUDAH MASUK', r.nama, 'Boleh masuk' + (r.pertama_masuk ? ' · pertama ' + r.pertama_masuk : ''), 3000);
     } else {
-      bunyi('merah'); tampilOverlay('#b91c1c', '🔴', 'TIDAK DIKENAL', r.token, 'Token tidak terdaftar. Arahkan ke jalur daftar.', 3500);
+      bunyi('merah'); tampilOverlay('#b91c1c', '🔴', 'TIDAK DIKENAL', r.token, 'Cari nama, atau arahkan daftar', 3500);
     }
     riwayat.unshift({ jam: new Date().toTimeString().slice(0, 5), status: r.status, nama: r.nama || r.token, sesi: r.sesi });
     riwayat = riwayat.slice(0, 5);
@@ -369,7 +382,7 @@
       var li = document.createElement('li');
       var ik = x.status === 'MASUK' ? '🟢' : x.status === 'MANUAL' ? '🔵' : x.status === 'SUDAH MASUK' ? '🟡' : '🔴';
       li.textContent = ik + ' ' + x.nama;
-      var k = document.createElement('span'); k.className = 'kecil'; k.textContent = x.sesi + ' · ' + x.jam;
+      var k = document.createElement('span'); k.className = 'kecil'; k.textContent = x.jam;
       li.appendChild(k); ul.appendChild(li);
     });
     if (manual) $('tokenManual').value = '';
